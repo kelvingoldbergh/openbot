@@ -203,7 +203,7 @@ export interface TurnResponse {
 
 export type ResponseDecoder<T> = (value: unknown) => T;
 
-export type DaybreakAvailability = "available" | "enrollmentRequired" | "unavailableForModel" | "default";
+type DaybreakAvailability = "available" | "enrollmentRequired" | "unavailableForModel" | "default";
 
 const DAYBREAK_AVAILABILITIES = ["available", "enrollmentRequired", "unavailableForModel", "default"] as const;
 

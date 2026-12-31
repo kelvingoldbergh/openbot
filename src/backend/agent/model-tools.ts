@@ -764,8 +764,8 @@ export function agentReasoningEffort(
   return model?.reasoningEffortConfigurable === false ? {} : { reasoningEffort: agent.reasoningEffort };
 }
 
-export function allowedCyberAccessPrograms(
-  choice: Pick<AgentSummary, "provider" | "model" | "providerAccountId">,
+function allowedCyberAccessPrograms(
+  choice: { provider: AgentSummary["provider"]; model: string; providerAccountId?: string | undefined },
   models: readonly AgentModelOption[],
   accounts: readonly ProviderAccountStatus[] | undefined,
 ): CyberAccessProgram[] | undefined {
@@ -796,7 +796,7 @@ export function agentCyberAccess(
 
 export function requireAllowedCyberAccessProgram(
   program: CyberAccessProgram | undefined,
-  choice: Pick<AgentSummary, "provider" | "model" | "providerAccountId">,
+  choice: { provider: AgentSummary["provider"]; model: string; providerAccountId?: string | undefined },
   models: readonly AgentModelOption[],
   accounts: readonly ProviderAccountStatus[] | undefined,
 ): void {

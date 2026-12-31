@@ -300,7 +300,7 @@ export function serviceTierFields(server: ModelListResponse["data"][number]): {
   return { fastServiceTier: fast, ...(usable(ultrafast) ? { ultrafastServiceTier: ultrafast } : {}) };
 }
 
-export function cyberAccessProgramFields(server: ModelListResponse["data"][number]): {
+function cyberAccessProgramFields(server: ModelListResponse["data"][number]): {
   cyberAccessPrograms?: CyberAccessProgram[];
 } {
   const available = server.availableAccessPrograms;

@@ -2194,7 +2194,8 @@ export class DrainScheduler {
               : {}),
             ...(client.provider === "codex"
               ? this.#cyberAccessProgram(
-                  ownRun ?? { ...agent, cyberAccessProgram: (this.#store.get(agent.id) ?? agent).cyberAccessProgram },
+                  ownRun ?? agent,
+                  (ownRun ?? this.#store.get(agent.id) ?? agent).cyberAccessProgram,
                 )
               : {}),
           };
@@ -3452,12 +3453,15 @@ export class DrainScheduler {
     ]);
   }
 
-  #cyberAccessProgram(agent: AgentSummary): { cyberAccessProgram?: CyberAccessProgram } {
+  #cyberAccessProgram(
+    agent: Pick<AgentSummary, "model" | "providerAccountId" | "pinnedAccountId">,
+    program: CyberAccessProgram | undefined,
+  ): { cyberAccessProgram?: CyberAccessProgram } {
     const accountId = agent.providerAccountId ?? agent.pinnedAccountId;
     const secondary = accountId !== undefined && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
     const models = secondary ? this.#providers.accountModels("codex", accountId) : this.#providers.listModels();
     const model = models.find((candidate) => candidate.provider === "codex" && candidate.id === agent.model);
-    return cyberAccessProgramForTurn(agent.cyberAccessProgram, model);
+    return cyberAccessProgramForTurn(program, model);
   }
 }
 

@@ -38,7 +38,7 @@ export interface HostProviderAccountParts {
   poolStrategies: ProviderAccountPoolStrategyRow[] | null;
   liveVoice: { accountId: string | null } | null;
   speeds: HostProviderAccountSpeeds | null;
-  cyberAccess?: HostProviderAccountCyberAccess | null;
+  cyberAccess: HostProviderAccountCyberAccess | null;
 }
 
 const PART_NAMES: readonly string[] = PROVIDER_ACCOUNTS_PARTS;
