@@ -23,12 +23,7 @@ export interface PersonalFollowUpControls {
   save: (preferences: FollowUpPreferences) => Promise<boolean>;
   change: (serverId: string, command: FollowUpChange) => Promise<boolean>;
   openApps: (serverId: string) => void;
-  saveSettings: (
-    serverId: string,
-    command: FollowUpChange,
-    sources?: FollowUpSourceDraft,
-    channels?: FollowUpChange,
-  ) => Promise<boolean>;
+  saveSettings: (serverId: string, command: FollowUpChange, sources?: FollowUpSourceDraft) => Promise<boolean>;
 }
 
 export function reveal(element: HTMLElement) {
@@ -212,7 +207,7 @@ export function FollowUpSources(
                 snapshot={snapshot()}
                 pending={props.pending}
                 controls={entry().controls}
-                change={(command, sources, channels) => props.saveSettings(entry().id, command, sources, channels)}
+                change={(command, sources) => props.saveSettings(entry().id, command, sources)}
                 openApps={() => props.openApps(entry().id)}
                 onSaved={() => setSelected(null)}
               />

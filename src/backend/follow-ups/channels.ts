@@ -21,7 +21,7 @@ export interface FollowUpChannels {
   list(): readonly FollowUpChannelInfo[];
   get(channelId: string): FollowUpChannelInfo | null;
   messages(channelId: string, ids: readonly string[]): readonly ConversationMessage[];
-  latest(rootId: string): readonly { channelId: string; message: ConversationMessage }[];
+  latest(rootId: string, since: number): readonly { channelId: string; message: ConversationMessage }[];
   before(channelId: string, messageId: string, limit: number): readonly ConversationMessage[];
   since(channelId: string, messageId: string): readonly ConversationMessage[];
 }
@@ -95,13 +95,15 @@ export function followUpChannels(store: () => Reads): FollowUpChannels {
       };
     },
     messages: (channelId, ids) => store().messagesById(channelId, ids).flatMap(conversationRow),
-    latest: (rootId) =>
-      [rootId, ...store().threadIds(rootId)].flatMap((channelId) =>
-        store()
+    latest: (rootId, since) =>
+      [rootId, ...store().threadIds(rootId)].flatMap((channelId) => {
+        const [newest] = store().messages(channelId, undefined, 1);
+        if (!newest || Date.parse(newest.message.createdAt) < since) return [];
+        return store()
           .messages(channelId, undefined, RECENT_MESSAGES)
           .flatMap(conversationRow)
-          .map((message) => ({ channelId, message })),
-      ),
+          .map((message) => ({ channelId, message }));
+      }),
     before: (channelId, messageId, limit) => {
       const row = store().message(channelId, messageId);
       return row ? store().messages(channelId, row.sequence, limit).flatMap(conversationRow) : [];
@@ -110,8 +112,7 @@ export function followUpChannels(store: () => Reads): FollowUpChannels {
       const row = store().message(channelId, messageId);
       return row
         ? store()
-            .messagesAfter(channelId, row.sequence - 1)
-            .slice(0, LATER_ROWS)
+            .messagesAfter(channelId, row.sequence - 1, LATER_ROWS)
             .flatMap(conversationRow)
         : [];
     },
@@ -132,14 +133,15 @@ export function recentChannelSignals(
   senders: readonly string[],
   now: number,
 ): FollowUpSignal[] {
+  const since = now - 7 * DAY;
   return allowed.flatMap(({ channel, agent }) =>
     channels
-      .latest(channel.id)
+      .latest(channel.id, since)
       .filter(
         ({ message }) =>
           senders.includes(messageOwner(message) ?? "") &&
           canReviewText(message.text) &&
-          Date.parse(message.createdAt) >= now - 7 * DAY,
+          Date.parse(message.createdAt) >= since,
       )
       .map(({ channelId, message }) => channelSignal(agent, channelId, message)),
   );

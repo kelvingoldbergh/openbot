@@ -259,9 +259,8 @@ export function FollowUpSettings({
       : removesScope(base.settings, settings));
   const apply = () =>
     void saveSettings(
-      { kind: "settings", revision: base.revision, settings, recent },
+      { kind: "settings", revision: base.revision, settings, recent, channels: channelChange },
       controls ? sourcesToSave(controls, sources, base.settings, settings) : undefined,
-      channelChange,
     ).then(finish);
   function save() {
     if (!valid || pending) return;

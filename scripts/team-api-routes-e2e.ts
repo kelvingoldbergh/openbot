@@ -16559,24 +16559,28 @@ try {
       followUpTime += 60_000;
       await runCauseEffect(followUps.processDue(new Date(followUpTime), () => true));
       const withChannel = await readFollowUps(bobToken);
-      const unknownChannel = await changeFollowUps(bobToken, { kind: "channels", include: [], exclude: ["other"] });
-      const excludedChannel = await changeFollowUps(bobToken, { kind: "channels", include: [], exclude: ["launch"] });
+      const chooseChannels = async (channels: unknown) => {
+        const { revision, settings } = await readFollowUps(bobToken);
+        return changeFollowUps(bobToken, { kind: "settings", revision, settings, recent: false, channels });
+      };
+      const invalidChannels = await chooseChannels({ include: [], exclude: "launch" });
+      const excludedChannel = await chooseChannels({ include: [], exclude: ["launch", "other"] });
       const withoutChannel = await readFollowUps(bobToken);
       const adaChannels = (await readFollowUps(adaToken)).channels;
-      const includedChannel = await changeFollowUps(bobToken, { kind: "channels", include: ["launch"], exclude: [] });
+      const includedChannel = await chooseChannels({ include: ["launch"], exclude: [] });
       check(
         "A member gets a private item from a channel message, and can exclude and include the channel only for themself",
         isDeepStrictEqual(
           withChannel.items.flatMap((item) => (item.channel ? [item.channel] : [])),
           [{ id: "launch", messageId: "channel-invoice", name: "Launch" }],
         ) &&
-          unknownChannel.status === 400 &&
+          invalidChannels.status === 400 &&
           excludedChannel.status === 200 &&
           isDeepStrictEqual(withoutChannel.channels, [{ id: "launch", name: "Launch", included: false }]) &&
           isDeepStrictEqual(withoutChannel.items, [restored]) &&
           isDeepStrictEqual(adaChannels, [{ id: "launch", name: "Launch", included: true }]) &&
           isDeepStrictEqual(decodeFollowUpsResponse(includedChannel.body).channels, adaChannels),
-        [withChannel.items.length, unknownChannel.status, excludedChannel.status, includedChannel.status],
+        [withChannel.items.length, invalidChannels.status, excludedChannel.status, includedChannel.status],
       );
       const updatePersonal = (preferences: unknown) =>
         call("POST", FOLLOW_UP_ROUTES.status, { token: bobToken, ...options, json: { preferences } });

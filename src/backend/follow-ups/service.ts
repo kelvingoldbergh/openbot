@@ -20,6 +20,7 @@ import {
 import {
   FOLLOW_UP_LIMITS,
   type FollowUpChange,
+  type FollowUpChannelChoice,
   type FollowUpInclusion,
   type FollowUpIssue,
   type FollowUpItem,
@@ -535,16 +536,62 @@ export class FollowUps implements RoutineDueSource {
   }
 
   #visibleChannels(memberId: string): FollowUpChannelInfo[] {
-    return (this.options.channels?.list() ?? []).filter(
-      (channel) => !channel.archived && this.#canSeeChannel(memberId, channel),
-    );
+    return (this.options.channels?.list() ?? []).filter((channel) => this.#canSeeChannel(memberId, channel));
   }
 
-  #channelAgent(memberId: string, state: FollowUpState, channel: FollowUpChannelInfo): AgentSummary | undefined {
+  #channelAgent(
+    memberId: string,
+    state: Pick<FollowUpState, "settings">,
+    channel: FollowUpChannelInfo,
+  ): AgentSummary | undefined {
     const id = channel.agentIds.find(
       (agentId) => state.settings.agentIds?.includes(agentId) !== false && this.#canChat(memberId, agentId),
     );
     return id === undefined ? undefined : this.options.agent(id);
+  }
+
+  #rehome(memberId: string, state: FollowUpState, settings: FollowUpSettings): FollowUpState {
+    const agents = new Map<string, AgentSummary | undefined>();
+    const agentFor = (channelId: string) => {
+      if (!agents.has(channelId)) {
+        const channel = this.options.channels?.get(channelId);
+        agents.set(channelId, channel ? this.#channelAgent(memberId, { settings }, channel) : undefined);
+      }
+      return agents.get(channelId);
+    };
+    let moved = false;
+    const homeEntry = (entry: FollowUpEntry): FollowUpEntry => {
+      const agent = entry.item.channel && agentFor(entry.item.channel.id);
+      if (!agent || agent.id === entry.item.agentId) return entry;
+      moved = true;
+      return {
+        ...entry,
+        providerKey: reviewProviderKey(agent),
+        item: { ...entry.item, agentId: agent.id },
+        ...(entry.previous
+          ? { previous: { ...entry.previous, item: { ...entry.previous.item, agentId: agent.id } } }
+          : {}),
+      };
+    };
+    const homeSignal = (signal: FollowUpSignal): FollowUpSignal => {
+      const agent = signal.channelId ? agentFor(signal.channelId) : undefined;
+      if (!agent || agent.id === signal.agentId) return signal;
+      moved = true;
+      return { ...signal, agentId: agent.id, providerKey: reviewProviderKey(agent) };
+    };
+    const { parked, cleared } = state;
+    const next: FollowUpState = {
+      ...state,
+      items: state.items.map(homeEntry),
+      pending: state.pending.map(homeSignal),
+      ...(parked
+        ? { parked: { ...parked, items: parked.items.map(homeEntry), pending: parked.pending.map(homeSignal) } }
+        : {}),
+      ...(cleared
+        ? { cleared: { ...cleared, items: cleared.items.map((row) => ({ ...row, entry: homeEntry(row.entry) })) } }
+        : {}),
+    };
+    return moved ? next : state;
   }
 
   #channelMessages(memberId: string, channelId: string, ids: readonly string[]): ConversationMessage[] {
@@ -885,7 +932,8 @@ export class FollowUps implements RoutineDueSource {
     if (!this.options.sources?.active(memberId)) throw FollowUpChangeError.invalid();
     const raw = this.#stored(memberId);
     if (!raw) return initialState(this.options.timezone?.());
-    const stored = this.#park(memberId, expireFollowUps(raw, this.#now()));
+    const kept = expireFollowUps(raw, this.#now());
+    const stored = this.#park(memberId, this.#rehome(memberId, kept, kept.settings));
     const { settings } = stored;
     const { mailboxes, githubAvailable } =
       settings.mailboxId || settings.github || stored.mailboxes?.length
@@ -1033,14 +1081,18 @@ export class FollowUps implements RoutineDueSource {
       .slice(0, 500)
       .map(({ id, name }) => ({ id, name: this.options.redact(name).slice(0, 256) }));
     const channelName = ({ name }: FollowUpChannelInfo) => this.options.redact(name).slice(0, 256);
+    const withItems = new Set(
+      items.flatMap(({ item }) => (item.channel && this.options.channels?.get(item.channel.id)?.rootId) ?? []),
+    );
     const channels = this.#visibleChannels(memberId)
+      .filter((channel) => !channel.archived || withItems.has(channel.id))
       .map((channel) => ({ id: channel.id, name: channelName(channel), included: !channelExcluded(state, channel) }))
       .sort((a, b) => Number(a.included) - Number(b.included))
       .slice(0, FOLLOW_UP_LIMITS.channels);
     const shownItem = ({ item, previous }: FollowUpEntry): FollowUpItem => {
       const shown = safeItem(item, this.options.redact, previous?.item);
       const channel = item.channel && this.options.channels?.get(item.channel.id);
-      return item.channel && channel ? { ...shown, channel: { ...item.channel, name: channelName(channel) } } : shown;
+      return shown.channel && channel ? { ...shown, channel: { ...shown.channel, name: channelName(channel) } } : shown;
     };
     return {
       preferences: state.preferences ?? null,
@@ -1092,9 +1144,10 @@ export class FollowUps implements RoutineDueSource {
     )
       throw FollowUpChangeError.invalid();
     const mailAgent = settings.mailAgentId ? this.options.agent(settings.mailAgentId) : null;
+    const homed = this.#rehome(memberId, state, settings);
     return selected(
       {
-        ...checkCalendarsNow(changeTimezone(state, state.preferences?.timezone ?? settings.timezone, now), now),
+        ...checkCalendarsNow(changeTimezone(homed, state.preferences?.timezone ?? settings.timezone, now), now),
         mailboxes: state.settings.mailboxId && !settings.mailboxId ? undefined : state.mailboxes,
         ...(state.parked ? { parked: { ...state.parked, resume: null } } : {}),
         mailProviderKey: mailAgent ? reviewProviderKey(mailAgent) : null,
@@ -1138,7 +1191,10 @@ export class FollowUps implements RoutineDueSource {
       this.#observed(memberId, changeActivity(change, before, paused));
       return this.#snapshot(memberId, paused);
     }
-    if (change.kind === "settings") state = this.#configure(memberId, state, change.settings, now);
+    if (change.kind === "settings") {
+      state = this.#configure(memberId, state, change.settings, now);
+      if (change.channels) state = this.#chooseChannels(memberId, state, change.channels);
+    }
     if (change.kind === "review" || (change.kind === "settings" && change.recent && state.settings.enabled)) {
       if (!state.settings.enabled) throw FollowUpChangeError.invalid();
       const agents =
@@ -1148,7 +1204,10 @@ export class FollowUps implements RoutineDueSource {
           .filter((agent) => this.#canChat(memberId, agent.id))
           .slice(0, FOLLOW_UP_LIMITS.agents);
       const allowed = this.#visibleChannels(memberId).flatMap((channel) => {
-        const agent = channelExcluded(state, channel) ? undefined : this.#channelAgent(memberId, state, channel);
+        const agent =
+          channel.archived || channelExcluded(state, channel)
+            ? undefined
+            : this.#channelAgent(memberId, state, channel);
         return agent ? [{ channel, agent }] : [];
       });
       const senders = this.#senders(memberId);
@@ -1200,8 +1259,6 @@ export class FollowUps implements RoutineDueSource {
         items: [...state.items, ...restored.items.filter((entry) => !ids.has(entry.item.id))],
         unwatched: (state.unwatched ?? []).filter((entry) => entry !== restored),
       };
-    } else if (change.kind === "channels") {
-      state = this.#chooseChannels(memberId, state, change);
     } else if (change.kind !== "settings") {
       const target = state.items.find((entry) => entry.item.id === change.id);
       if (!target || !state.settings.topics.includes(target.item.topic)) throw FollowUpChangeError.stale();
@@ -1228,22 +1285,18 @@ export class FollowUps implements RoutineDueSource {
     return this.#snapshot(memberId, state);
   }
 
-  #chooseChannels(
-    memberId: string,
-    state: FollowUpState,
-    { include, exclude }: { include: readonly string[]; exclude: readonly string[] },
-  ): FollowUpState {
+  #chooseChannels(memberId: string, state: FollowUpState, change: FollowUpChannelChoice): FollowUpState {
     const visible = new Set(this.#visibleChannels(memberId).map(({ id }) => id));
-    if ([...include, ...exclude].some((id) => !visible.has(id))) throw FollowUpChangeError.invalid();
+    const include = new Set(change.include.filter((id) => visible.has(id)));
+    const exclude = change.exclude.filter((id) => visible.has(id));
     const excludedChannels = [...new Set([...(state.excludedChannels ?? []), ...exclude])].filter(
-      (id) => !include.includes(id) && this.options.channels?.get(id),
+      (id) => !include.has(id) && this.options.channels?.get(id),
     );
     if (excludedChannels.length > FOLLOW_UP_LIMITS.channels) throw FollowUpChangeError.invalid();
     return keepCleared(
       this.#validSources(memberId, {
         ...state,
         excludedChannels: excludedChannels.length ? excludedChannels : undefined,
-        revision: revision(),
       }),
     );
   }
@@ -2430,7 +2483,10 @@ export class FollowUps implements RoutineDueSource {
         !batch.every((input) => latest.pending.some((signal) => signalKey(input) === signalKey(signal)))
       )
         return null;
-      if (channelId && !this.#channel(memberId, latest, channelId)) return null;
+      if (channelId) {
+        const channel = this.#channel(memberId, latest, channelId);
+        if (!channel || this.#channelAgent(memberId, latest, channel)?.id !== agentId) return null;
+      }
       if (!first.mail) {
         const messages = read(inputs.map(({ signal }) => signal.messageId));
         const unchanged = inputs.every(({ signal, text }) =>

@@ -6,9 +6,11 @@ import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-prefere
 import { AGENT_WELCOME_ITEM_TYPE, type AgentSummary, type ConversationMessage } from "@openbot/contracts/ipc";
 import {
   defaultFollowUpSettings,
+  type FollowUpChannelChoice,
   type FollowUpsEvent,
   isFollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import { earlierFollowUpMessage } from "@openbot/team-client/follow-ups";
 import { Effect } from "effect";
 import type { ChannelStore } from "../src/backend/channel-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -287,6 +289,16 @@ async function channelFollowUps() {
       { id: quiet, name: "Quiet", included: true },
     ],
   );
+  const save = (channels?: FollowUpChannelChoice, agentIds: string[] | null = null) => {
+    const { revision, settings } = read();
+    return host.change(person.id, {
+      kind: "settings",
+      revision,
+      settings: { ...settings, agentIds },
+      recent: false,
+      channels,
+    });
+  };
   const messageId = await tell(harbour, note);
   await tell(harbour, note.replace("harbour", "garden"), other);
   await fire(10 * MINUTE, host);
@@ -321,14 +333,19 @@ async function channelFollowUps() {
   });
   pass("A side thread is a source and shows the name of its channel. A repeated reminder stays one item");
 
-  host.change(person.id, { kind: "channels", include: [], exclude: [quiet] });
+  save({ include: [], exclude: [quiet, "missing"] });
+  assert.deepEqual(
+    read()
+      .channels?.filter(({ included }) => !included)
+      .map(({ id }) => id),
+    [quiet],
+  );
   const before = reviews.length;
   await tell(quiet, note.replace("harbour invoice", "museum tickets"));
   await fire(HOUR, host);
   assert.equal(reviews.length, before);
   assert.equal(read().items.length, 2);
-  assert.throws(() => host.change(person.id, { kind: "channels", include: [], exclude: ["missing"] }));
-  host.change(person.id, { kind: "channels", include: [quiet], exclude: [] });
+  save({ include: [quiet], exclude: [] });
   host.change(person.id, { kind: "review" });
   await fire(MINUTE, host);
   assert.ok(read().items.some((entry) => entry.channel?.id === quiet));
@@ -341,11 +358,64 @@ async function channelFollowUps() {
   assert.ok(emitted.some(({ member, alert, posts }) => member === person.id && alert && posts === 0));
   pass("A channel item gives a private alert. No agent writes about it in a chat or a channel");
 
-  host.change(person.id, { kind: "channels", include: [], exclude: [harbour] });
+  save(undefined, ["ada"]);
+  assert.equal(read().items.length, 3);
+  assert.ok(read().items.every(({ agentId }) => agentId === "ada"));
+  save(undefined, ["grace"]);
+  assert.equal(read().items.length, 3);
+  assert.ok(read().items.every(({ agentId }) => agentId === "grace"));
+  const usual = answer;
+  const finished = read().items.find((entry) => entry.channel?.messageId === inThread);
+  assert.ok(finished);
+  answer = ({ sources }) => ({
+    items: [],
+    resolved: sources.map(({ text }, source) => ({
+      id: finished.id,
+      source,
+      outcome: "done" as const,
+      evidence: text,
+      match: "ferry timetable",
+    })),
+  });
+  await tell(thread, "I sent the ferry timetable.");
+  await fire(10 * MINUTE, host);
+  assert.equal(read().items.find(({ id }) => id === finished.id)?.state, "done");
+  answer = usual;
+  save();
+  pass("The items of a channel stay and still close when another agent of the channel reads it");
+
+  const original = read().items.find((entry) => entry.channel?.id === harbour);
+  assert.ok(original);
+  const revised = await tell(harbour, note.replace(date, iso(now + 5 * 24 * HOUR).slice(0, 10)));
+  answer = (input) => ({
+    items: usual(input).items.map((entry) => ({ ...entry, replaces: original.id, match: "harbour invoice" })),
+    resolved: [],
+  });
+  await fire(10 * MINUTE, host);
+  answer = usual;
+  const changed = read().items.find(({ id }) => id === original.id);
+  assert.equal(changed?.channel?.messageId, revised);
+  assert.equal(changed.previous, undefined);
+  assert.equal(changed.channel.previous?.messageId, original.channel?.messageId);
+  assert.equal(earlierFollowUpMessage(changed)?.message.messageId, original.channel?.messageId);
+  host.change(person.id, { kind: "undo", id: changed.id, updatedAt: changed.updatedAt });
+  const undone = read().items.find(({ id }) => id === original.id);
+  assert.equal(undone?.dueAt, original.dueAt);
+  assert.deepEqual(undone?.channel, original.channel);
+  pass("A changed channel item keeps its earlier message, and the person can undo the change");
+
+  save({ include: [], exclude: [harbour] });
   assert.deepEqual(
     read().items.map((entry) => entry.channel?.id),
     [quiet],
   );
+  await runCauseEffect(channels.command({ type: "archive", operationId: randomUUID(), channelId: harbour }, person));
+  await runCauseEffect(channels.command({ type: "archive", operationId: randomUUID(), channelId: quiet }, person));
+  assert.deepEqual(
+    read().channels?.map(({ id }) => id),
+    [quiet],
+  );
+  pass("An archived channel stays in the list only while it has items, so the person can still turn it off");
   const [last] = read().items;
   assert.ok(last?.channel);
   const source = channels.store.message(quiet, last.channel.messageId);

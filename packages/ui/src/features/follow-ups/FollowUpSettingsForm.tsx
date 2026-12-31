@@ -167,14 +167,19 @@ export function FollowUpSettingsForm(props: FollowUpFormProps) {
     const command: FollowUpChange =
       confirm() === "forget"
         ? { kind: "forget", revision: base() }
-        : { kind: "settings", revision: base(), settings: pendingSettings(), recent: recent() };
+        : {
+            kind: "settings",
+            revision: base(),
+            settings: pendingSettings(),
+            recent: recent(),
+            channels: channelChange(),
+          };
     const { controls } = props;
     const saved = await props.change(
       command,
       command.kind === "settings" && controls
         ? sourcesToSave(controls, sources(), props.snapshot.settings, command.settings)
         : undefined,
-      command.kind === "settings" ? channelChange() : undefined,
     );
     setConfirm(null);
     if (saved) props.onSaved();

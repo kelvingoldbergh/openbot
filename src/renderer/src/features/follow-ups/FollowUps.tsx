@@ -458,11 +458,10 @@ export function createFollowUps(source: FollowUpsSource) {
         const entry = entries.get(id);
         return entry ? changeControls(entry, command) : false;
       }),
-    saveSettings: (id, command, sources, channels) =>
+    saveSettings: (id, command, sources) =>
       write(async () => {
         const entry = entries.get(id);
         if (!entry || !(await load(entry, command))) return false;
-        if (channels && !(await load(entry, channels))) return false;
         const revision = entry.group.status?.revision;
         if (!sources || revision === undefined) return true;
         return changeControls(entry, { kind: "sources", revision, ...sources });

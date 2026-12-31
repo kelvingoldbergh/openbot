@@ -59,15 +59,16 @@ export function changeActivity(
 ): ProactivityActivity[] {
   switch (change.kind) {
     case "settings":
-      return switchActivity(before.settings.enabled, after.settings.enabled);
+      return [
+        ...switchActivity(before.settings.enabled, after.settings.enabled),
+        ...(change.channels ? [{ action: "sources" as const }] : []),
+      ];
     case "review":
     case "forget":
       return [{ action: change.kind }];
     case "watch":
     case "unwatch":
       return [];
-    case "channels":
-      return [{ action: "sources" }];
     default: {
       const entry = before.items.find(({ item }) => item.id === change.id);
       const action = change.kind === "item" ? change.action : change.kind;

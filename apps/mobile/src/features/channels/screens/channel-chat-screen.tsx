@@ -431,13 +431,10 @@ function ChannelChat({
       return;
     }
     searchedPages.current += 1;
-    void store.older(serverId, channelId).catch(() => setSoughtMessageId(null));
-  }, [seeksMessage, pageLoaded, searchCursor, store, serverId, channelId]);
-  useEffect(() => {
-    if (!seeksMessage) return;
     const timer = setTimeout(() => setSoughtMessageId(null), MESSAGE_SEARCH_WAIT_MS);
+    void store.older(serverId, channelId).catch(() => setSoughtMessageId(null));
     return () => clearTimeout(timer);
-  }, [seeksMessage]);
+  }, [seeksMessage, pageLoaded, searchCursor, store, serverId, channelId]);
   const placeSought = useCallback(() => {
     setSoughtMessageId(null);
     setOpening("done");

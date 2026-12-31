@@ -400,7 +400,7 @@ export function nextCheck(state: FollowUpState, now: number, checks: DeliveryChe
 
 export function editEntry(
   entry: FollowUpEntry,
-  change: Exclude<FollowUpChange, { kind: "settings" | "forget" | "review" | "unwatch" | "watch" | "channels" }>,
+  change: Exclude<FollowUpChange, { kind: "settings" | "forget" | "review" | "unwatch" | "watch" }>,
   now: number,
   redact: (text: string) => string,
 ): FollowUpEntry {

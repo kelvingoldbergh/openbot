@@ -380,8 +380,10 @@ export function recentSignals(
   now: number,
   inChannels: readonly FollowUpSignal[] = [],
 ) {
-  return agents
-    .flatMap((agent) => {
+  const newest = (signals: readonly FollowUpSignal[]) =>
+    [...signals].sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
+  return newest(
+    agents.flatMap((agent) => {
       if (!agent.threadId) return [];
       return database
         .readLatestConversation(agent.id, agent.threadId, 30)
@@ -393,10 +395,10 @@ export function recentSignals(
             Date.parse(message.createdAt) >= now - 7 * DAY,
         )
         .map((message) => chatSignal(agent, message));
-    })
-    .concat(inChannels)
-    .sort((a, b) => a.at.localeCompare(b.at))
-    .slice(-12);
+    }),
+  )
+    .concat(newest(inChannels))
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 export function selected(state: FollowUpState, settings: FollowUpSettings): FollowUpState {

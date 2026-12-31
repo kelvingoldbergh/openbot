@@ -71,6 +71,12 @@ const SOURCES = ["chat", "email", "github"] as const;
 export const FOLLOW_UP_ISSUES = ["provider", "budget", "mail", "github", "capacity"] as const;
 export type FollowUpIssue = (typeof FOLLOW_UP_ISSUES)[number];
 
+export interface FollowUpEarlierMessage {
+  messageId: string;
+  evidence: string;
+  sourceAt: string;
+}
+
 export interface FollowUpItem {
   id: string;
   agentId: string;
@@ -88,8 +94,8 @@ export interface FollowUpItem {
   pinned: boolean;
   updatedAt: string;
   sourceAt: string;
-  previous?: { messageId: string; evidence: string; sourceAt: string };
-  channel?: { id: string; messageId: string; name?: string };
+  previous?: FollowUpEarlierMessage;
+  channel?: { id: string; messageId: string; name?: string; previous?: FollowUpEarlierMessage };
 }
 
 export interface FollowUpChannel {
@@ -137,8 +143,19 @@ export interface FollowUpSnapshot {
 
 const ACTIONS = ["done", "dismiss", "reopen", "pin", "unpin", "unsnooze"] as const;
 
+export interface FollowUpChannelChoice {
+  include: string[];
+  exclude: string[];
+}
+
 export type FollowUpChange =
-  | { kind: "settings"; settings: FollowUpSettings; revision: number; recent: boolean }
+  | {
+      kind: "settings";
+      settings: FollowUpSettings;
+      revision: number;
+      recent: boolean;
+      channels?: FollowUpChannelChoice | undefined;
+    }
   | { kind: "review" }
   | { kind: "unwatch"; repo: string; number: number }
   | { kind: "watch"; repo: string; number: number }
@@ -146,8 +163,7 @@ export type FollowUpChange =
   | { kind: "snooze"; id: string; until: string }
   | { kind: "undo"; id: string; updatedAt: string }
   | { kind: "edit"; id: string; title: string; dueAt: string | null; updatedAt: string }
-  | { kind: "forget"; revision: number }
-  | { kind: "channels"; include: string[]; exclude: string[] };
+  | { kind: "forget"; revision: number };
 
 export interface FollowUpStatus {
   ready: boolean;
@@ -239,6 +255,14 @@ export function isFollowUpSettings(value: unknown): value is FollowUpSettings {
   );
 }
 
+function isChannelChoice(value: unknown): value is FollowUpChannelChoice {
+  return (
+    isDynamicRecord(value) &&
+    unique(value.include, limits.channels, isIdentifier) &&
+    unique(value.exclude, limits.channels, isIdentifier)
+  );
+}
+
 export function isFollowUpChange(value: unknown): value is FollowUpChange {
   if (!isDynamicRecord(value)) return false;
   switch (value.kind) {
@@ -246,7 +270,8 @@ export function isFollowUpChange(value: unknown): value is FollowUpChange {
       return (
         isFollowUpSettings(value.settings) &&
         integerInRange(value.revision, 0, Number.MAX_SAFE_INTEGER) &&
-        isBoolean(value.recent)
+        isBoolean(value.recent) &&
+        (value.channels === undefined || isChannelChoice(value.channels))
       );
     case "unwatch":
     case "watch":
@@ -269,13 +294,21 @@ export function isFollowUpChange(value: unknown): value is FollowUpChange {
       );
     case "forget":
       return integerInRange(value.revision, 0, Number.MAX_SAFE_INTEGER);
-    case "channels":
-      return (
-        unique(value.include, limits.channels, isIdentifier) && unique(value.exclude, limits.channels, isIdentifier)
-      );
     default:
       return false;
   }
+}
+
+function isEarlierMessage(value: unknown, messageId: string, sourceAt: string): value is FollowUpEarlierMessage {
+  return (
+    isDynamicRecord(value) &&
+    value.messageId !== messageId &&
+    Object.keys(value).length === 3 &&
+    isIdentifier(value.messageId) &&
+    isBoundedString(value.evidence, limits.evidence) &&
+    date(value.sourceAt) &&
+    value.sourceAt < sourceAt
+  );
 }
 
 export function isFollowUpItem(value: unknown): value is FollowUpItem {
@@ -300,20 +333,16 @@ export function isFollowUpItem(value: unknown): value is FollowUpItem {
     (value.previous === undefined ||
       (value.source === "chat" &&
         value.messageId !== null &&
-        isDynamicRecord(value.previous) &&
-        value.previous.messageId !== value.messageId &&
-        Object.keys(value.previous).length === 3 &&
-        isIdentifier(value.previous.messageId) &&
-        isBoundedString(value.previous.evidence, limits.evidence) &&
-        date(value.previous.sourceAt) &&
-        value.previous.sourceAt < value.sourceAt)) &&
+        isEarlierMessage(value.previous, value.messageId, value.sourceAt))) &&
     (value.channel === undefined ||
       (value.source === "chat" &&
         value.messageId === null &&
         isDynamicRecord(value.channel) &&
         isIdentifier(value.channel.id) &&
         isIdentifier(value.channel.messageId) &&
-        (value.channel.name === undefined || isBoundedString(value.channel.name, 256))))
+        (value.channel.name === undefined || isBoundedString(value.channel.name, 256)) &&
+        (value.channel.previous === undefined ||
+          isEarlierMessage(value.channel.previous, value.channel.messageId, value.sourceAt))))
   );
 }
 
@@ -410,6 +439,7 @@ const settings = fields({
   github: boolean,
 });
 const instant = string(24);
+const earlierMessage = fields({ messageId: identifier, evidence: string(limits.evidence), sourceAt: instant });
 const item = fields(
   {
     id: identifier,
@@ -430,8 +460,8 @@ const item = fields(
   },
   {
     resumedAt: instant,
-    previous: fields({ messageId: identifier, evidence: string(limits.evidence), sourceAt: instant }),
-    channel: fields({ id: identifier, messageId: identifier }, { name: string(256) }),
+    previous: earlierMessage,
+    channel: fields({ id: identifier, messageId: identifier }, { name: string(256), previous: earlierMessage }),
   },
 );
 const snapshot = fields(
@@ -459,7 +489,12 @@ const snapshot = fields(
   },
 );
 const change = variant({
-  settings: fields({ kind: oneOf("settings"), settings, revision: count, recent: boolean }),
+  settings: fields(
+    { kind: oneOf("settings"), settings, revision: count, recent: boolean },
+    {
+      channels: fields({ include: list(identifier, limits.channels), exclude: list(identifier, limits.channels) }),
+    },
+  ),
   review: fields({ kind: oneOf("review") }),
   unwatch: fields({ kind: oneOf("unwatch"), repo: string(140), number: count }),
   watch: fields({ kind: oneOf("watch"), repo: string(140), number: count }),
@@ -474,11 +509,6 @@ const change = variant({
     updatedAt: instant,
   }),
   forget: fields({ kind: oneOf("forget"), revision: count }),
-  channels: fields({
-    kind: oneOf("channels"),
-    include: list(identifier, limits.channels),
-    exclude: list(identifier, limits.channels),
-  }),
 });
 
 export const FOLLOW_UP_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([

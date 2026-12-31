@@ -186,15 +186,9 @@ export function useFollowUpActions() {
       return true;
     });
   }
-  function saveSettings(
-    serverId: string,
-    command: FollowUpChange,
-    sources?: FollowUpSourceDraft,
-    channels?: FollowUpChange,
-  ) {
+  function saveSettings(serverId: string, command: FollowUpChange, sources?: FollowUpSourceDraft) {
     return write(async () => {
-      const saved = await applyChange(serverId, command);
-      const { revision } = channels ? await applyChange(serverId, channels) : saved;
+      const { revision } = await applyChange(serverId, command);
       return sources ? applyControls(serverId, { kind: "sources", revision, ...sources }) : true;
     });
   }
@@ -353,8 +347,7 @@ export function useFollowUps(serverId: string) {
     controlsQuery,
     assistance: (command: AssistanceChange) => assistance(serverId, command),
     change: (command: FollowUpChange) => change(serverId, command),
-    saveSettings: (command: FollowUpChange, sources?: FollowUpSourceDraft, channels?: FollowUpChange) =>
-      saveSettings(serverId, command, sources, channels),
+    saveSettings: (command: FollowUpChange, sources?: FollowUpSourceDraft) => saveSettings(serverId, command, sources),
     pending,
     failure,
     clear,

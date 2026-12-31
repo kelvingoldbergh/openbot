@@ -503,21 +503,24 @@ export function insertEntry(
 }
 
 export function safeItem(item: FollowUpItem, redact: (text: string) => string, previous?: FollowUpItem): FollowUpItem {
+  const earlierId = previous && (previous.channel?.messageId ?? previous.messageId);
+  const earlier =
+    earlierId && earlierId !== (item.channel?.messageId ?? item.messageId)
+      ? {
+          previous: {
+            messageId: earlierId,
+            sourceAt: previous.sourceAt,
+            evidence: redact(previous.evidence).slice(0, limits.evidence),
+          },
+        }
+      : {};
   return {
     ...item,
     title: redact(item.title).slice(0, limits.title),
     reason: redact(item.reason).slice(0, limits.reason),
     evidence: redact(item.evidence).slice(0, limits.evidence),
     draft: item.draft ? redact(item.draft).slice(0, limits.draft) : null,
-    ...(previous?.messageId && previous.messageId !== item.messageId
-      ? {
-          previous: {
-            messageId: previous.messageId,
-            sourceAt: previous.sourceAt,
-            evidence: redact(previous.evidence).slice(0, limits.evidence),
-          },
-        }
-      : {}),
+    ...(item.channel ? { channel: { ...item.channel, ...earlier } } : earlier),
   };
 }
 

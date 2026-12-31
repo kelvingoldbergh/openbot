@@ -4297,6 +4297,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         setMobilePane("conversation");
         if (await channels.openMessage(channelId, messageId))
           setMessageFocusRequest({ ownerId: channelId, messageId, nonce: Date.now() });
+        else if (workspace.state.host?.hostId === id && channels.state.selectedId === channelId)
+          toast.error(t("app.errorStatus.messageLoad"), { id: "message-open-failed" });
         return;
       }
       agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);

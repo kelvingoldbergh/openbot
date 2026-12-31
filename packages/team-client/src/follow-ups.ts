@@ -18,6 +18,7 @@ import {
   type FOLLOW_UPS_CAPABILITY,
   type FollowUpChange,
   type FollowUpChannel,
+  type FollowUpChannelChoice,
   type FollowUpInclusion,
   type FollowUpItem,
   type FollowUpServerStatus,
@@ -340,6 +341,15 @@ export function followUpMessage({ agentId, messageId, channel }: FollowUpItem): 
   return messageId ? { agentId, messageId } : null;
 }
 
+export function earlierFollowUpMessage(
+  item: FollowUpItem,
+): { message: FollowUpMessage; evidence: string; sourceAt: string } | null {
+  const earlier = item.previous ?? item.channel?.previous;
+  if (!earlier) return null;
+  const { messageId, evidence, sourceAt } = earlier;
+  return { message: { agentId: item.agentId, messageId, channelId: item.channel?.id }, evidence, sourceAt };
+}
+
 export function followUpOrigin(
   { agentId, channel }: FollowUpItem,
   agents: readonly { id: string; name: string }[],
@@ -358,11 +368,10 @@ export function followUpChannels(snapshot: FollowUpSnapshot, draft: FollowUpChan
 export function channelsToSave(
   { channels = [] }: FollowUpSnapshot,
   draft: FollowUpChannelDraft,
-): Extract<FollowUpChange, { kind: "channels" }> | undefined {
+): FollowUpChannelChoice | undefined {
   const changed = channels.filter(({ id, included }) => (draft[id] ?? included) !== included);
   if (!changed.length) return undefined;
   return {
-    kind: "channels",
     include: changed.filter(({ included }) => !included).map(({ id }) => id),
     exclude: changed.filter(({ included }) => included).map(({ id }) => id),
   };

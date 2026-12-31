@@ -236,7 +236,13 @@ const Navigation = createSimpleContext({
     }
 
     async function openChannelMessage(channelId: string, messageId: string): Promise<void> {
-      if (!(await channels.openMessage(channelId, messageId)) || !scopeIsCurrent()) return;
+      const found = await channels.openMessage(channelId, messageId);
+      if (!scopeIsCurrent()) return;
+      if (!found) {
+        if (channels.state.selectedId === channelId)
+          actionToast.error(currentText().t("app.errorStatus.messageLoad"), { id: MESSAGE_OPEN_FAILED_TOAST_ID });
+        return;
+      }
       setMessageFocusRequest({ ownerId: channelId, messageId, nonce: Date.now() });
     }
 

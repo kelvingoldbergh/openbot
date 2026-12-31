@@ -1,5 +1,6 @@
 import type { FollowUpChange } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import {
+  earlierFollowUpMessage,
   type FollowUpGroup,
   type FollowUpListRow,
   type FollowUpMessage,
@@ -150,7 +151,8 @@ function FollowUpEntry({ expanded, onToggle, ...props }: EntryProps & { expanded
 function EntryDetails({ row, pending, change }: EntryProps) {
   const { t, format, sourceText } = useText();
   const { item, snapshot, serverId } = row;
-  const { id, agentId, previous } = item;
+  const { id, agentId } = item;
+  const previous = earlierFollowUpMessage(item);
   const open = item.state === "open";
   const reason = item.source === "github" ? sourceText(item.reason) : item.reason;
   const showReason = (open || !previous) && reason !== item.evidence && reason !== item.title;
@@ -177,7 +179,7 @@ function EntryDetails({ row, pending, change }: EntryProps) {
         <FollowUpEvidence
           text={previous.evidence}
           caption={`${t("followUps.earlier")} · ${date(previous.sourceAt)}`}
-          onOpen={openSource({ agentId, messageId: previous.messageId })}
+          onOpen={openSource(previous.message)}
         />
       ) : null}
       <FollowUpEvidence
