@@ -138,11 +138,6 @@
 
 @media android {
   :root {
-    --font-sans: Inter;
-    --font-normal: Inter;
-    --font-medium: Inter;
-    --font-semibold: Inter;
-    --font-bold: Inter;
     --font-mono: monospace;
   }
 }
