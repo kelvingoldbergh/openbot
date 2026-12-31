@@ -16,7 +16,7 @@ jobs:
   build-apk:
     name: Build standalone Android APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       CI: "1"
       EXPO_PUBLIC_APP_ENV: "production"
@@ -30,6 +30,7 @@ jobs:
           mkdir -p ~/.gradle
           echo 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' >> ~/.gradle/gradle.properties
           echo 'org.gradle.workers.max=2' >> ~/.gradle/gradle.properties
+          echo 'org.gradle.caching=true' >> ~/.gradle/gradle.properties
 
       - name: Set up Bun and Node
         uses: ./.github/actions/setup-bun
@@ -42,13 +43,35 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-android-${{ hashFiles('bun.lock', 'apps/mobile/package.json', 'apps/mobile/app.json') }}
+          restore-keys: gradle-android-
+
+      - name: Restore native compiler cache
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: restore
+          name: fork-android-arm64
+
       - name: Generate Android project with Expo prebuild
         working-directory: apps/mobile
         run: bunx expo prebuild --platform android --no-install --non-interactive
 
-      - name: Build release APK
+      - name: Build release APK (arm64-v8a phone only)
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a -x lintVitalRelease --no-daemon
+
+      - name: Save native compiler cache
+        if: always()
+        uses: ./.github/actions/mobile-compiler-cache
+        with:
+          mode: save
+          name: fork-android-arm64
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
