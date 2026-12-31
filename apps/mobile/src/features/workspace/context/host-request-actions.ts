@@ -16,6 +16,8 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentCompactionSizeSettings,
+  decodeAgentCyberAccessModels,
+  decodeAgentCyberAccessSettings,
   decodeAgentDefaultsOverview,
   decodeAgentEmailSendSettings,
   decodeAgentFastModels,
@@ -58,6 +60,7 @@ import {
   type SetAgentHiddenInput,
   STORAGE_CAPABILITY,
   type TeamRole,
+  withCyberAccessPrograms,
   withFastServiceTiers,
   withFixedEffortModels,
   withKeptModels,
@@ -92,6 +95,10 @@ import {
   AGENT_COMPACTION_SIZE_CAPABILITY,
   AGENT_COMPACTION_SIZE_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-compaction-size-v1";
+import {
+  AGENT_CYBER_ACCESS_CAPABILITY,
+  AGENT_CYBER_ACCESS_ROUTES,
+} from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
 import {
@@ -1899,7 +1906,7 @@ export function createHostRequestActions({
         : has(serverId, AGENT_FAST_MODE_CAPABILITY)
           ? AGENT_FAST_MODE_ROUTES.models
           : null;
-      const [options, fast, steering, kept, fixedEfforts] = await Promise.all([
+      const [options, fast, steering, kept, fixedEfforts, cyberAccess] = await Promise.all([
         models,
         fastRoute ? request("POST", fastRoute, decodeAgentFastModels, {}, serverId).catch(() => []) : [],
         has(serverId, MODEL_STEERING_CAPABILITY)
@@ -1913,10 +1920,21 @@ export function createHostRequestActions({
               () => [],
             )
           : [],
+        has(serverId, AGENT_CYBER_ACCESS_CAPABILITY)
+          ? request("POST", AGENT_CYBER_ACCESS_ROUTES.models, decodeAgentCyberAccessModels, {}, serverId).catch(
+              () => [],
+            )
+          : [],
       ]);
       return withWorkspaceOnlyLimit(
         withSteeringModels(
-          withKeptModels(withFixedEffortModels(withFastServiceTiers(options, fast), fixedEfforts), kept),
+          withKeptModels(
+            withFixedEffortModels(
+              withCyberAccessPrograms(withFastServiceTiers(options, fast), cyberAccess),
+              fixedEfforts,
+            ),
+            kept,
+          ),
           steering,
         ),
         has(serverId, WORKSPACE_ONLY_PROCESS_LIMIT_CAPABILITY),
@@ -2517,6 +2535,20 @@ export function createHostRequestActions({
       );
       return { speed: agentSpeed(settings) };
     },
+    loadAgentCyberAccess: async (agentId, serverId) => {
+      if (!has(serverId, AGENT_CYBER_ACCESS_CAPABILITY)) return null;
+      return request("POST", AGENT_CYBER_ACCESS_ROUTES.settings, decodeAgentCyberAccessSettings, { agentId }, serverId);
+    },
+    updateAgentCyberAccess: async ({ agentId, cyberAccessProgram }, serverId) => {
+      requireCapability(capabilities, serverId, AGENT_CYBER_ACCESS_CAPABILITY, "mobile.agent.host.unsupported");
+      return request(
+        "POST",
+        AGENT_CYBER_ACCESS_ROUTES.update,
+        decodeAgentCyberAccessSettings,
+        { agentId, cyberAccessProgram },
+        serverId,
+      );
+    },
     loadAgentInstructions: async (agentId, serverId) => {
       requireCapability(
         capabilities,
@@ -2557,6 +2589,7 @@ export function createHostRequestActions({
           false,
           false,
           has(serverId, PROVIDER_ACCOUNT_SPEEDS_CAPABILITY),
+          has(serverId, AGENT_CYBER_ACCESS_CAPABILITY),
         ),
       );
       if (!accounts.pools || !has(serverId, PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY)) return accounts;

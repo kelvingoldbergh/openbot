@@ -11,6 +11,8 @@ import {
   CHANNEL_RESUME_ITEM_TYPE,
   type ConversationMessage,
   type ConversationSnapshot,
+  type CyberAccessProgram,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
   type QueueDelivery,
   type TeamRole,
   type WorkflowStepStartWait,
@@ -104,6 +106,7 @@ import {
   providerResetDelayMs,
   usageLimitCause,
 } from "./provider-diagnostics";
+import { cyberAccessProgramForTurn } from "./provider-models";
 import { PROVIDER_MISSING_KEYS } from "./provider-refusal";
 import type { ProviderRuntime } from "./provider-runtime";
 import type { RoutineScheduler } from "./routine-scheduler";
@@ -2187,6 +2190,9 @@ export class DrainScheduler {
             ...(client.provider === "codex" || client.provider === "claude" || client.provider === "openrouter"
               ? this.#serviceTier(ownRun ?? this.#store.get(agent.id) ?? agent, client.provider)
               : {}),
+            ...(client.provider === "codex"
+              ? this.#cyberAccessProgram(ownRun ?? this.#store.get(agent.id) ?? agent)
+              : {}),
           };
           requestedThreadId = providerThreadId;
           return yield* this.#threads
@@ -3433,6 +3439,14 @@ export class DrainScheduler {
       ...this.#providers.accountModels(provider, agent.providerAccountId),
       ...this.#providers.listModels(),
     ]);
+  }
+
+  #cyberAccessProgram(agent: AgentSummary): { cyberAccessProgram?: CyberAccessProgram } {
+    const accountId = agent.providerAccountId ?? agent.pinnedAccountId;
+    const secondary = accountId !== undefined && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
+    const models = secondary ? this.#providers.accountModels("codex", accountId) : this.#providers.listModels();
+    const model = models.find((candidate) => candidate.provider === "codex" && candidate.id === agent.model);
+    return cyberAccessProgramForTurn(agent.cyberAccessProgram, model);
   }
 }
 

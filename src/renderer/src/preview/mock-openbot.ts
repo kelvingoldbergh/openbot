@@ -3236,6 +3236,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         await api.agent.updateAgent(input);
         return api.agent.getAgentFastMode(input.agentId);
       },
+      getAgentCyberAccess: async (agentId) => {
+        const agent = requireMockAgent(agentId);
+        return { cyberAccessProgram: agent.cyberAccessProgram ?? null };
+      },
+      updateAgentCyberAccess: async (input) => {
+        await api.agent.updateAgent(input);
+        return api.agent.getAgentCyberAccess(input.agentId);
+      },
       listBrowserProfiles: async () => ({
         profiles: browserProfiles.map(browserProfileSummary),
         sharedAgentIds: agents.filter((agent) => agentBrowserProfile(agent).kind === "shared").map((agent) => agent.id),
@@ -3672,6 +3680,8 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
         else if (compactChatsAt) updated.compactChatsAt = compactChatsAt;
         if (updates.fastMode !== undefined && !(updates.fastMode && updates.ultrafast)) delete updated.ultrafast;
         if (!updated.fastMode) delete updated.ultrafast;
+        if (updates.cyberAccessProgram === "standard") delete updated.cyberAccessProgram;
+        if (updated.provider !== "codex") delete updated.cyberAccessProgram;
         agents = agents.map((agent) => (agent.id === updated.id ? updated : agent));
         emitAgentEvent({ type: "agents-changed", agents });
         emitTasks(updated.id);

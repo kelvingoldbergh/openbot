@@ -22,6 +22,7 @@ import {
   voiceModelForSpokenLanguage,
   type WhisperLanguage,
 } from "@openbot/contracts/ipc";
+import { AGENT_CYBER_ACCESS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
 import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import { isAgentTaskListed } from "@openbot/team-client/agent-tasks";
@@ -2321,6 +2322,36 @@ export function createConversationViewScope(props: ConversationProps) {
     setFastModeDraft(undefined);
     if (!saved && props.agent?.id === agentId) setScopedComposerError(failure);
   }
+  const [cyberAccessDraft, setCyberAccessDraft] = createSignal<{
+    agentId: string;
+    cyberAccessProgram: NonNullable<UpdateAgentInput["cyberAccessProgram"]>;
+  }>();
+  const cyberAccessProgram = () => {
+    const draft = cyberAccessDraft();
+    return draft && draft.agentId === props.agent?.id ? draft.cyberAccessProgram : props.agent?.cyberAccessProgram;
+  };
+  const cyberAccessProgramChange = () =>
+    props.server?.kind === "local" || serverSupportsCapability(props.server, AGENT_CYBER_ACCESS_CAPABILITY)
+      ? (next: NonNullable<UpdateAgentInput["cyberAccessProgram"]>) => void changeCyberAccessProgram(next)
+      : undefined;
+  async function changeCyberAccessProgram(next: NonNullable<UpdateAgentInput["cyberAccessProgram"]>): Promise<void> {
+    const agentId = props.agent?.id;
+    if (!agentId) return;
+    const draft = { agentId, cyberAccessProgram: next };
+    setCyberAccessDraft(draft);
+    setScopedComposerError(null);
+    const { t, errorMessage } = currentText();
+    let saved = false;
+    let failure = t("composer.error.changeDaybreak");
+    try {
+      saved = await saveAgentPatch({ cyberAccessProgram: next }, agentId);
+    } catch (error) {
+      failure = errorMessage(error, failure);
+    }
+    if (cyberAccessDraft() !== draft) return;
+    setCyberAccessDraft(undefined);
+    if (!saved && props.agent?.id === agentId) setScopedComposerError(failure);
+  }
 
   const [keyboardDocument, setKeyboardDocument] = createSignal<Document | null>(null);
   const shortcutOptions = {
@@ -4290,6 +4321,8 @@ export function createConversationViewScope(props: ConversationProps) {
     fastMode,
     ultrafast,
     fastModeChange,
+    cyberAccessProgram,
+    cyberAccessProgramChange,
     fastModeConfirmationOpen,
     editDiscardOpen,
     confirmEditDiscard,

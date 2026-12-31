@@ -7389,6 +7389,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 ...(lowUsage ? { cause: LOW_USAGE_RETURN_CAUSE } : {}),
                 ...(previous.fastMode ? { fastMode: true } : {}),
                 ...(previous.fastMode && previous.ultrafast ? { ultrafast: true } : {}),
+                ...(previous.cyberAccessProgram ? { cyberAccessProgram: previous.cyberAccessProgram } : {}),
               }))
         : move === "pool" || steppingUp
           ? previous?.usageLimitReturn
@@ -7570,6 +7571,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ...move(returnTo, returnTo.reasoningEffort),
           ...(returnTo.fastMode ? { fastMode: true } : {}),
           ...(returnTo.fastMode && returnTo.ultrafast ? { ultrafast: true } : {}),
+          ...(returnTo.cyberAccessProgram ? { cyberAccessProgram: returnTo.cyberAccessProgram } : {}),
         },
         move:
           returnTo.cause === LOW_USAGE_RETURN_CAUSE && usageLeft === "low"
@@ -7684,18 +7686,32 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
 
   #returnWithChosenSettings(
     agent: AgentSummary | undefined,
-    { reasoningEffort: effort, fastMode, ultrafast }: Pick<AgentUpdate, "reasoningEffort" | "fastMode" | "ultrafast">,
+    {
+      reasoningEffort: effort,
+      fastMode,
+      ultrafast,
+      cyberAccessProgram,
+    }: Pick<AgentUpdate, "reasoningEffort" | "fastMode" | "ultrafast" | "cyberAccessProgram">,
   ): AgentUsageLimitReturn | undefined {
     const returnTo = agent?.usageLimitReturn;
     if (!returnTo) return undefined;
-    const withEffort = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
-    if (fastMode === undefined) return withEffort;
-    const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = withEffort ?? returnTo;
-    return {
-      ...choice,
-      ...(fastMode ? { fastMode: true } : {}),
-      ...(fastMode && ultrafast ? { ultrafast: true } : {}),
-    };
+    let next = this.#returnWithChosenEffort(returnTo, agent.reasoningEffort, effort);
+    if (fastMode !== undefined) {
+      const { fastMode: _savedFastMode, ultrafast: _savedUltrafast, ...choice } = next ?? returnTo;
+      next = {
+        ...choice,
+        ...(fastMode ? { fastMode: true } : {}),
+        ...(fastMode && ultrafast ? { ultrafast: true } : {}),
+      };
+    }
+    if (cyberAccessProgram !== undefined) {
+      const { cyberAccessProgram: _savedProgram, ...choice } = next ?? returnTo;
+      next = {
+        ...choice,
+        ...(cyberAccessProgram !== "standard" ? { cyberAccessProgram } : {}),
+      };
+    }
+    return next;
   }
 
   #returnWithChosenEffort(
@@ -14671,7 +14687,12 @@ const RUNTIME_UPDATE_KEYS: ReadonlySet<string> = new Set([
   "leaveUsageLimit",
 ]);
 
-const PROVIDER_BOUND_UPDATE_KEYS: ReadonlySet<string> = new Set(["access", "fastMode", "ultrafast"]);
+const PROVIDER_BOUND_UPDATE_KEYS: ReadonlySet<string> = new Set([
+  "access",
+  "fastMode",
+  "ultrafast",
+  "cyberAccessProgram",
+]);
 
 interface RoutingFailure {
   causeCode: CauseCode;

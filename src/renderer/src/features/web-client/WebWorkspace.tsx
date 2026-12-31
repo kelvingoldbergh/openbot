@@ -30,6 +30,7 @@ import {
   decodeAgentBackupModelSettings,
   decodeAgentBuiltinMemorySettings,
   decodeAgentCompactionSizeSettings,
+  decodeAgentCyberAccessSettings,
   decodeAgentDefaultsOverview,
   decodeAgentHostSettings,
   decodeAgentNewChatSettings,
@@ -62,6 +63,7 @@ import { AGENT_BACKGROUND_WORK_STOP_CAPABILITY } from "@openbot/contracts/team-p
 import { AGENT_BACKUP_MODELS_ROUTES } from "@openbot/contracts/team-protocol/agent-backup-models-v1";
 import { AGENT_BUILTIN_MEMORY_ROUTES } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COMPACTION_SIZE_ROUTES } from "@openbot/contracts/team-protocol/agent-compaction-size-v1";
+import { AGENT_CYBER_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
 import { AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import { AGENT_DELETE_PROVIDER_HISTORY_CAPABILITY } from "@openbot/contracts/team-protocol/agent-delete-provider-history-v1";
 import { AGENT_FAST_MODE_CAPABILITY } from "@openbot/contracts/team-protocol/agent-fast-mode-v1";
@@ -1686,6 +1688,13 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         readWebAgentSpeed(hostRequest(serverId), workspace.state.capabilities, agentId),
       updateAgentFastMode: (input, serverId) =>
         updateWebAgentSpeed(hostRequest(serverId), workspace.state.capabilities, input),
+      getAgentCyberAccess: (agentId, serverId) =>
+        hostRequest(serverId)("POST", AGENT_CYBER_ACCESS_ROUTES.settings, decodeAgentCyberAccessSettings, { agentId }),
+      updateAgentCyberAccess: ({ agentId, cyberAccessProgram }, serverId) =>
+        hostRequest(serverId)("POST", AGENT_CYBER_ACCESS_ROUTES.update, decodeAgentCyberAccessSettings, {
+          agentId,
+          cyberAccessProgram,
+        }),
       getAgentAdminSettings: (agentId, serverId) =>
         runTeamRequest(getAgentAdminSettings(hostRequest(serverId), agentId)),
       updateAgentAdminSettings: (input, serverId) =>

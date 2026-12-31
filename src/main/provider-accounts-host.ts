@@ -77,6 +77,10 @@ export class ProviderAccountsHost {
     return accountSpeeds(this.#dependencies.service.getStatus());
   }
 
+  cyberAccess() {
+    return accountCyberAccess(this.#dependencies.service.getStatus());
+  }
+
   pools() {
     return accountPools(this.#dependencies.service.getStatus());
   }
@@ -266,6 +270,13 @@ function accountChangeKeys(
         accounts.flatMap(({ id, modelSpeeds }) => (modelSpeeds ? [[row.id, id, modelSpeeds]] : [])),
       ),
     ),
+    cyberAccess: JSON.stringify(
+      rows.flatMap(({ row, accounts }) =>
+        accounts.flatMap(({ id, modelAccessPrograms }) =>
+          modelAccessPrograms ? [[row.id, id, modelAccessPrograms]] : [],
+        ),
+      ),
+    ),
   };
 }
 
@@ -276,7 +287,13 @@ function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
           {
             provider: row.id,
             accounts: row.accounts.map(
-              ({ models: _models, modelSpeeds: _speeds, missingModels: _missing, ...account }) => ({
+              ({
+                models: _models,
+                modelSpeeds: _speeds,
+                modelAccessPrograms: _accessPrograms,
+                missingModels: _missing,
+                ...account
+              }) => ({
                 ...account,
                 message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
               }),
@@ -302,7 +319,7 @@ function accountModels(status: AgentStatus) {
               accountId: account.id,
               models: (account.models ?? [])
                 .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
-                .map(({ provider: _provider, listing: _listing, ...model }) => model),
+                .map(({ provider: _provider, listing: _listing, cyberAccessPrograms: _cyber, ...model }) => model),
               ...(account.missingModels
                 ? { missingModels: account.missingModels.slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT) }
                 : {}),
@@ -319,6 +336,18 @@ function accountSpeeds(status: AgentStatus) {
   const providers = (status.providers ?? []).flatMap((row) => {
     const accounts = (row.accounts ?? []).flatMap(({ id, modelSpeeds }) =>
       modelSpeeds ? [{ accountId: id, models: modelSpeeds.slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT) }] : [],
+    );
+    return accounts.length ? [{ provider: row.id, accounts }] : [];
+  });
+  return { providers };
+}
+
+function accountCyberAccess(status: AgentStatus) {
+  const providers = (status.providers ?? []).flatMap((row) => {
+    const accounts = (row.accounts ?? []).flatMap(({ id, modelAccessPrograms }) =>
+      modelAccessPrograms
+        ? [{ accountId: id, models: modelAccessPrograms.slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT) }]
+        : [],
     );
     return accounts.length ? [{ provider: row.id, accounts }] : [];
   });

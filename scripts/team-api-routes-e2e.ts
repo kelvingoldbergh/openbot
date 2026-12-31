@@ -290,6 +290,11 @@ import {
   AGENT_QUEUE_TASK_CAPABILITY,
   AGENT_QUEUE_TASK_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-queue-task-v1";
+import {
+  AGENT_CYBER_ACCESS_CAPABILITY,
+  AGENT_CYBER_ACCESS_ROUTES,
+  decodeHostProviderAccountCyberAccess,
+} from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
 import { AGENT_SPEED_CAPABILITY, AGENT_SPEED_ROUTES } from "@openbot/contracts/team-protocol/agent-speed-v1";
 import {
   AGENT_TASK_LIMIT_CAPABILITY,
@@ -1652,6 +1657,7 @@ const FAST_MODE_MODELS: AgentModelOption[] = [
     supportedReasoningEfforts: ["medium"],
     fastServiceTier: "priority",
     ultrafastServiceTier: "ultrafast",
+    cyberAccessPrograms: ["standard", "daybreakBlue", "daybreakRed"],
   },
   {
     provider: "claude",
@@ -2061,6 +2067,10 @@ const SHARED_MODEL_SPEED: AccountModelSpeed = {
   fastServiceTier: "priority",
   ultrafastServiceTier: "ultrafast",
 };
+const SHARED_MODEL_CYBER_ACCESS = {
+  id: "gpt-fast",
+  cyberAccessPrograms: ["standard" as const, "daybreakBlue" as const],
+};
 const CODE_ACCOUNT = "ac0de000000000001";
 const REFUSED_ACCOUNT_KEY = "key_e2e_refused";
 const ACCOUNT_KEY = "key_e2e_accepted";
@@ -2107,7 +2117,11 @@ function accountModelsStatus(): AgentStatus {
         message: null,
         accounts: [
           { ...account("default"), usesApiKey: true },
-          { ...account(ULTRA_ACCOUNT, [ARGON_MODEL]), modelSpeeds: [SHARED_MODEL_SPEED] },
+          {
+            ...account(ULTRA_ACCOUNT, [ARGON_MODEL]),
+            modelSpeeds: [SHARED_MODEL_SPEED],
+            modelAccessPrograms: [SHARED_MODEL_CYBER_ACCESS],
+          },
           { ...account(FREE_ACCOUNT, []), missingModels: [MISSING_MODEL] },
         ],
         ...(antigravityPool ? { accountPool: antigravityPool } : {}),
@@ -5223,6 +5237,8 @@ try {
                 if (input.fastMode && input.ultrafast) target.ultrafast = true;
                 else delete target.ultrafast;
               }
+              if (input.cyberAccessProgram === "standard") delete target.cyberAccessProgram;
+              else if (input.cyberAccessProgram !== undefined) target.cyberAccessProgram = input.cyberAccessProgram;
               return target;
             }),
           listModels: () => FAST_MODE_MODELS,
@@ -11634,6 +11650,118 @@ try {
       "a member cannot set the speed of an agent that the client protocol does not show",
       errorIs(hiddenSet, 404, sourceText("error.team.agentNotFound")) && callsOf("updateAgent").length === writes + 3,
       summary(hiddenSet),
+    );
+  }
+
+  {
+    const cyberCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_CYBER_ACCESS_CAPABILITY];
+    const noCyber = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY];
+    await checkAdvertised(
+      "the host advertises agent-cyber-access-v1 to a protocol 10 peer only",
+      AGENT_CYBER_ACCESS_CAPABILITY,
+      TEAM_PROTOCOL_V10,
+    );
+    const writes = callsOf("updateAgent").length;
+    const unsupported = await call("POST", AGENT_CYBER_ACCESS_ROUTES.settings, {
+      token: bobToken,
+      json: { agentId: "agent-ada" },
+      capabilities: noCyber,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the Daybreak routes without the capability get 400 agentSettingsUnsupported",
+      errorIs(unsupported, 400, sourceText("error.team.agentSettingsUnsupported")),
+      summary(unsupported),
+    );
+    const models = await call("POST", AGENT_CYBER_ACCESS_ROUTES.models, {
+      token: bobToken,
+      json: {},
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "a member reads the models with Daybreak programs",
+      models.status === 200 &&
+        isDeepStrictEqual(models.body, {
+          models: [
+            {
+              provider: "codex",
+              id: "gpt-fast",
+              cyberAccessPrograms: ["standard", "daybreakBlue", "daybreakRed"],
+            },
+          ],
+        }),
+      summary(models),
+    );
+    const memberAccountModels = await call("POST", AGENT_CYBER_ACCESS_ROUTES.accountModels, {
+      token: bobToken,
+      json: {},
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const adminAccountModels = await call("POST", AGENT_CYBER_ACCESS_ROUTES.accountModels, {
+      token: adaToken,
+      json: {},
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "only an admin reads per-account Daybreak programs",
+      errorIs(memberAccountModels, 403, sourceText("error.team.adminRequired")) &&
+        adminAccountModels.status === 200 &&
+        isDeepStrictEqual(decodeHostProviderAccountCyberAccess(adminAccountModels.body), [
+          { provider: "antigravity", accounts: [{ accountId: ULTRA_ACCOUNT, models: [SHARED_MODEL_CYBER_ACCESS] }] },
+        ]),
+      [summary(memberAccountModels), summary(adminAccountModels)],
+    );
+    const invalidProgram = await call("POST", AGENT_CYBER_ACCESS_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", cyberAccessProgram: "daybreakGreen" },
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "the host refuses an unknown Daybreak program and writes nothing",
+      invalidProgram.status === 400 && callsOf("updateAgent").length === writes,
+      summary(invalidProgram),
+    );
+    const blue = await call("POST", AGENT_CYBER_ACCESS_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", cyberAccessProgram: "daybreakBlue" },
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const readBlue = await call("POST", AGENT_CYBER_ACCESS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const standard = await call("POST", AGENT_CYBER_ACCESS_ROUTES.update, {
+      token: bobToken,
+      json: { agentId: "agent-ada", cyberAccessProgram: "standard" },
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    const readStandard = await call("POST", AGENT_CYBER_ACCESS_ROUTES.settings, {
+      token: adaToken,
+      json: { agentId: "agent-ada" },
+      capabilities: cyberCapabilities,
+      protocol: TEAM_PROTOCOL_V10,
+    });
+    check(
+      "a member sets Daybreak Blue and resets to Standard through the Team API",
+      blue.status === 200 &&
+        isDeepStrictEqual(blue.body, { cyberAccessProgram: "daybreakBlue" }) &&
+        isDeepStrictEqual(readBlue.body, { cyberAccessProgram: "daybreakBlue" }) &&
+        standard.status === 200 &&
+        isDeepStrictEqual(standard.body, { cyberAccessProgram: null }) &&
+        isDeepStrictEqual(readStandard.body, { cyberAccessProgram: null }) &&
+        isDeepStrictEqual(callsOf("updateAgent").slice(-2), [
+          [{ agentId: "agent-ada", cyberAccessProgram: "daybreakBlue" }],
+          [{ agentId: "agent-ada", cyberAccessProgram: "standard" }],
+        ]),
+      [summary(blue), summary(readBlue), summary(standard), summary(readStandard)],
     );
   }
 

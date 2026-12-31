@@ -42,6 +42,7 @@ import {
   requireRunnableProvider,
 } from "./model-tools";
 import { startToolless, stopToolless, toollessConfig } from "./profile-generation";
+import { cyberAccessProgramForTurn } from "./provider-models";
 import { endSubagent, pushSubagentReport, pushSubagentStep, subagentToolStep } from "./subagent-updates";
 import {
   codexSandboxConfig,
@@ -104,6 +105,7 @@ export type DelegatedSubagentParent = Pick<
   | "model"
   | "reasoningEffort"
   | "providerAccountId"
+  | "cyberAccessProgram"
   | "workspacePath"
   | "access"
   | "additionalFolders"
@@ -1149,6 +1151,7 @@ export class DelegatedSubagentRunner {
           model: model.id,
           effort: model.defaultReasoningEffort,
           ...(sandboxPolicy ? { sandboxPolicy } : {}),
+          ...(client.provider === "codex" ? cyberAccessProgramForTurn(parent.cyberAccessProgram, model) : {}),
         },
         decodeRecordResponse,
       )
