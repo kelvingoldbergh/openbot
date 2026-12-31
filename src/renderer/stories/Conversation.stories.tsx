@@ -1897,7 +1897,7 @@ function ProgressReplyWhileReadingHistoryConversation(props: {
   const openMessage = async (messageId: string) => {
     const agentId = props.args.agent?.id;
     if (!agentId || !messages().some((message) => message.id === messageId)) return;
-    setFocusRequest({ agentId, messageId, nonce: Date.now() });
+    setFocusRequest({ ownerId: agentId, messageId, nonce: Date.now() });
   };
 
   return (

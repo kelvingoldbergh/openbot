@@ -17,6 +17,7 @@ import {
   FOLLOW_UP_TOPICS,
   type FOLLOW_UPS_CAPABILITY,
   type FollowUpChange,
+  type FollowUpChannel,
   type FollowUpInclusion,
   type FollowUpItem,
   type FollowUpServerStatus,
@@ -327,6 +328,45 @@ export const viewLabel = {
 } as const;
 export const snoozeChoices = ["hour", "tomorrow", "week"] as const;
 export const snoozeLabel = { hour: "followUps.hour", tomorrow: "followUps.tomorrow", week: "followUps.week" } as const;
+
+export interface FollowUpMessage {
+  agentId: string;
+  messageId: string;
+  channelId?: string | undefined;
+}
+
+export function followUpMessage({ agentId, messageId, channel }: FollowUpItem): FollowUpMessage | null {
+  if (channel) return { agentId, messageId: channel.messageId, channelId: channel.id };
+  return messageId ? { agentId, messageId } : null;
+}
+
+export function followUpOrigin(
+  { agentId, channel }: FollowUpItem,
+  agents: readonly { id: string; name: string }[],
+): string | undefined {
+  return channel?.name ?? agents.find((agent) => agent.id === agentId)?.name;
+}
+
+export type FollowUpChannelDraft = Readonly<Record<string, boolean>>;
+
+export function followUpChannels(snapshot: FollowUpSnapshot, draft: FollowUpChannelDraft): FollowUpChannel[] {
+  return (snapshot.channels ?? [])
+    .map((channel) => ({ ...channel, included: draft[channel.id] ?? channel.included }))
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export function channelsToSave(
+  { channels = [] }: FollowUpSnapshot,
+  draft: FollowUpChannelDraft,
+): Extract<FollowUpChange, { kind: "channels" }> | undefined {
+  const changed = channels.filter(({ id, included }) => (draft[id] ?? included) !== included);
+  if (!changed.length) return undefined;
+  return {
+    kind: "channels",
+    include: changed.filter(({ included }) => !included).map(({ id }) => id),
+    exclude: changed.filter(({ included }) => included).map(({ id }) => id),
+  };
+}
 
 export function toggleChoice<T>(choices: readonly T[], choice: T): T[] {
   return choices.includes(choice) ? choices.filter((value) => value !== choice) : [...choices, choice];

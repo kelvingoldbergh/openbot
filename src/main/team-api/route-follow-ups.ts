@@ -180,7 +180,13 @@ export async function routeFollowUps(
   if (url.pathname === FOLLOW_UP_ROUTES.list) return json(200, shown(service.list(member.id)));
   if (!isFollowUpChange(body)) throw new HttpError(400, sourceText("error.agent.followUpsChange"));
   const withHidden = (change: FollowUpChange): FollowUpChange => {
-    if (change.kind === "forget" || change.kind === "review" || change.kind === "unwatch" || change.kind === "watch")
+    if (
+      change.kind === "forget" ||
+      change.kind === "review" ||
+      change.kind === "unwatch" ||
+      change.kind === "watch" ||
+      change.kind === "channels"
+    )
       return change;
     const stored = service.list(member.id);
     if (change.kind !== "settings") {

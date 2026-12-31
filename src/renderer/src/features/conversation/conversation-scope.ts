@@ -1311,7 +1311,9 @@ export function createConversationViewScope(props: ConversationProps) {
     covered: sideThreadOpen,
     messageFocusPending: () => {
       const request = props.messageFocusRequest;
-      return request !== null && request.agentId === props.agent?.id && !handledMessageFocusRequests.has(request);
+      return (
+        request !== null && request.ownerId === conversationOwnerId(props) && !handledMessageFocusRequests.has(request)
+      );
     },
     unreadBoundaryMessageId,
     scrollElement: () => scrollElement,
@@ -2595,13 +2597,13 @@ export function createConversationViewScope(props: ConversationProps) {
   createEffect(
     () => ({
       request: props.messageFocusRequest,
-      agentId: props.agent?.id,
+      ownerId: conversationOwnerId(props),
       loaded: props.loaded,
       messageIds: props.messageFocusRequest ? props.messages.map((message) => message.id).join("\u0000") : "",
       index: props.messageFocusRequest ? timelineIndexById().get(props.messageFocusRequest.messageId) : undefined,
     }),
-    ({ request, agentId, loaded }) => {
-      if (!request || request.agentId !== agentId || !loaded || handledMessageFocusRequests.has(request)) return;
+    ({ request, ownerId, loaded }) => {
+      if (!request || request.ownerId !== ownerId || !loaded || handledMessageFocusRequests.has(request)) return;
       openFoldedReport(request.messageId);
       if (takeUnreadJump(request.messageId)) unreadJumpFocusRequests.add(request);
       const focus = (frame: number) =>

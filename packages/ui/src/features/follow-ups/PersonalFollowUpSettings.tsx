@@ -23,7 +23,12 @@ export interface PersonalFollowUpControls {
   save: (preferences: FollowUpPreferences) => Promise<boolean>;
   change: (serverId: string, command: FollowUpChange) => Promise<boolean>;
   openApps: (serverId: string) => void;
-  saveSettings: (serverId: string, command: FollowUpChange, sources?: FollowUpSourceDraft) => Promise<boolean>;
+  saveSettings: (
+    serverId: string,
+    command: FollowUpChange,
+    sources?: FollowUpSourceDraft,
+    channels?: FollowUpChange,
+  ) => Promise<boolean>;
 }
 
 export function reveal(element: HTMLElement) {
@@ -110,6 +115,7 @@ export function FollowUpSources(
     const { settings } = server.snapshot;
     if (!server.snapshot.included || !settings.enabled || !props.preferences.enabled) return t("followUps.paused");
     const sources = [t("followUps.agentChats")];
+    if (server.snapshot.channels?.some((channel) => channel.included)) sources.push(t("followUps.channels"));
     if (settings.topics.includes("waiting")) {
       if (settings.mailboxId || server.controls?.mailboxes.length) sources.push(t("email.page.title"));
       if (settings.github) sources.push(t("connector.github.title"));
@@ -206,7 +212,7 @@ export function FollowUpSources(
                 snapshot={snapshot()}
                 pending={props.pending}
                 controls={entry().controls}
-                change={(command, sources) => props.saveSettings(entry().id, command, sources)}
+                change={(command, sources, channels) => props.saveSettings(entry().id, command, sources, channels)}
                 openApps={() => props.openApps(entry().id)}
                 onSaved={() => setSelected(null)}
               />

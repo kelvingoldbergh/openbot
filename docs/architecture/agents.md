@@ -621,7 +621,7 @@ in a different time zone can change the saved zone only once in 12 hours, so two
 switch it at each connection. A joined server
 starts automatic checks for a member after the first status request from a supported client.
 A direct, completed chat usually queues that person's new messages for review after one minute.
-A welcome message, a routine, a channel message and an agent reply do not start a review.
+A welcome message, a routine and an agent reply do not start a review.
 One exception: when a delivery from another agent starts a main chat turn, the host reviews the
 delivered result and the answer. This review can only close an open item as done, with an exact
 quote as evidence. It cannot add, change or dismiss an item. When the result arrives before the review of the
@@ -629,6 +629,20 @@ user's message on the same subject, it waits for that review (`waitsFor`), so it
 waiting result does not delay a reminder. The prompt (`resultPrompt`) says that each result is already in the
 user's chat, so a teammate's note that it did not forward the result does not keep the item open. Missing
 facts, blanks and open decisions do.
+
+A completed message that a person sends in a channel or a channel thread also starts a review
+(`FollowUps.channelMessage`, `src/backend/follow-ups/channels.ts`). One agent reviews it, so a channel with
+many agents makes one item for each commitment: the lead agent, or the first member agent that is a selected
+source and that the person can chat with. The item has `channel` with the channel or thread ID and the message
+ID, and `messageId` is null. An alert for it is always private. OpenBot does not post it in the channel or in
+the main chat of the agent, because other people can read a channel and the main chat does not have the
+source. The item opens the original message. The primary agent makes no suggestion from a channel.
+Every channel is a source by default, also a new one. The `channels` change of `follow-ups-v1` includes or
+excludes channels, and a thread follows its channel. An excluded channel loses its waiting messages and its
+items. The host keeps only the excluded IDs (`excludedChannels`), so there is no migration. The snapshot
+has `channels` only on a host that supports this, and a client shows the choice only then. This needs no
+capability.
+
 With each chat message, the review gets the agent message directly before it, redacted and then cut to
 500 characters (`chatContext` in `src/backend/follow-ups/sources.ts`). So "Yes, do these fixes" gets
 the correct task. It passes over the agent's work rows and system notes. The host sends none when a different

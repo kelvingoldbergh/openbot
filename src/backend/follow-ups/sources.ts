@@ -363,7 +363,13 @@ export function mailSignal(agent: AgentSummary, arrival: MailArrival): FollowUpS
 
 export function signalKey(signal: FollowUpSignal): string {
   return createHash("sha256")
-    .update(JSON.stringify([signal.agentId, signal.mail?.mailboxId, signal.messageId]))
+    .update(
+      JSON.stringify(
+        signal.channelId
+          ? ["channel", signal.channelId, signal.messageId]
+          : [signal.agentId, signal.mail?.mailboxId, signal.messageId],
+      ),
+    )
     .digest("base64url");
 }
 
@@ -372,6 +378,7 @@ export function recentSignals(
   senders: readonly string[],
   agents: readonly AgentSummary[],
   now: number,
+  inChannels: readonly FollowUpSignal[] = [],
 ) {
   return agents
     .flatMap((agent) => {
@@ -387,6 +394,7 @@ export function recentSignals(
         )
         .map((message) => chatSignal(agent, message));
     })
+    .concat(inChannels)
     .sort((a, b) => a.at.localeCompare(b.at))
     .slice(-12);
 }
@@ -470,7 +478,9 @@ export function selected(state: FollowUpState, settings: FollowUpSettings): Foll
 }
 
 function sourceKey(signal: FollowUpSignal) {
-  return fingerprint(signal.agentId, signal.providerKey, signal.mail?.mailboxId);
+  return signal.channelId
+    ? fingerprint("channel", signal.channelId, signal.providerKey)
+    : fingerprint(signal.agentId, signal.providerKey, signal.mail?.mailboxId);
 }
 
 function quietReviews(state: FollowUpState, key: string, now: number) {
@@ -496,7 +506,7 @@ export function recordReview(state: FollowUpState, signal: FollowUpSignal, now: 
 
 export const awaitsRetry = (signal: FollowUpSignal) => !!signal.tries;
 
-export const isChatSignal = (signal: FollowUpSignal) => !signal.mail && !signal.result;
+export const isChatSignal = (signal: FollowUpSignal) => !signal.mail && !signal.result && !signal.channelId;
 
 export function waitsForChat(signal: FollowUpSignal, pending: readonly FollowUpSignal[]) {
   const { agentId, waitsFor } = signal;
@@ -510,7 +520,8 @@ export function reviewSchedule(signals: readonly FollowUpSignal[], at: string) {
   const pending = signals.filter((signal) => !waitsForChat(signal, signals));
   const collect = new Map<string, string>();
   const retry = new Map<string, string>();
-  const batchKey = ({ agentId, result }: FollowUpSignal) => JSON.stringify([agentId, result === true]);
+  const batchKey = ({ agentId, result, channelId }: FollowUpSignal) =>
+    JSON.stringify([agentId, result === true, channelId]);
   const alone = (signal: FollowUpSignal) => !!signal.mail || awaitsRetry(signal);
   for (const signal of pending) {
     if (alone(signal)) continue;
@@ -623,7 +634,8 @@ export function watchLinks(
   now: number,
   redact: (text: string) => string,
 ): FollowUpState {
-  if (!state.settings.github || !state.settings.topics.includes("waiting") || signal.mail) return state;
+  if (!state.settings.github || !state.settings.topics.includes("waiting") || signal.mail || signal.channelId)
+    return state;
   const watches = [...state.watches];
   for (const match of text.matchAll(pullLinks)) {
     const repo = match[1]?.toLowerCase();

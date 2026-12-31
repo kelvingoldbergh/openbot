@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { defaultFollowUpPreferences } from "@openbot/contracts/follow-up-preferences";
@@ -9,12 +10,15 @@ import {
   isFollowUpSnapshot,
 } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { Effect } from "effect";
+import type { ChannelStore } from "../src/backend/channel-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
+import { channelPersonMessage, followUpChannels } from "../src/backend/follow-ups/channels";
 import { HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
 import type { ComposeInput, ReviewInput, ReviewResult } from "../src/backend/follow-ups/review";
 import { type FollowUpPost, FollowUps, type FollowUpsOptions } from "../src/backend/follow-ups/service";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { createChannelService } from "./channel-service-e2e-support";
 
 const output = resolve(import.meta.dirname, "../.openbot-build/proactive-messages-e2e");
 mkdirSync(output, { recursive: true });
@@ -151,6 +155,206 @@ function pass(name: string) {
   checks.push(name);
   process.stdout.write(`PASS ${name}\n`);
 }
+async function channelFollowUps() {
+  now = Date.now();
+  const second = { ...agent, id: "grace", name: "Grace", threadId: "main-grace", avatarSeed: "grace" };
+  const roster = [agent, second];
+  database.replaceAgents("channel-roster", roster, "agents.created");
+  const person = { id: "robin", name: "Robin" };
+  const other = { id: "lee", name: "Lee" };
+  const reviews: ReviewInput[] = [];
+  const emitted: { member: string; alert: boolean; posts: number }[] = [];
+  const turns: string[] = [];
+  let answer: (input: ReviewInput) => ReviewResult = () => ({ items: [], resolved: [] });
+  let store: ChannelStore | null = null;
+  const host = new FollowUps({
+    ...options,
+    agents: () => roster,
+    agent: (id) => roster.find((entry) => entry.id === id),
+    channels: followUpChannels(() => {
+      assert.ok(store);
+      return store;
+    }),
+    review: (input) => {
+      reviews.push(input);
+      return Effect.succeed(answer(input));
+    },
+    turn: (agentId) => {
+      turns.push(agentId);
+      return Effect.succeed(true);
+    },
+  });
+  host.subscribe((member, event, posts) => emitted.push({ member, alert: event.alert, posts: posts.length }));
+  const { service: channels } = createChannelService(database, join(stateDir, "channels"), {
+    agents: () => roster,
+    personMessage: (row) => {
+      const message = channelPersonMessage(row);
+      if (message) host.channelMessage(row.channelId, message);
+    },
+  });
+  store = channels.store;
+  const create = async (name: string) => {
+    const channelId = randomUUID();
+    await runCauseEffect(
+      channels.command(
+        {
+          type: "save",
+          operationId: randomUUID(),
+          channelId,
+          draft: {
+            name,
+            title: "",
+            instructions: "",
+            members: roster.map(({ id }) => ({ agentId: id })),
+            leadAgentId: "grace",
+          },
+        },
+        person,
+      ),
+    );
+    return channelId;
+  };
+  const tell = async (channelId: string, text: string, actor = person) => {
+    await runCauseEffect(
+      channels.command(
+        {
+          type: "send",
+          operationId: randomUUID(),
+          channelId,
+          text,
+          recipientAgentId: "ada",
+          replyToMessageId: null,
+          attachmentDraftIds: [],
+        },
+        actor,
+      ),
+    );
+    const sent = channels.store.messages(channelId).findLast((row) => row.author.id === actor.id);
+    assert.ok(sent);
+    now = Math.max(now, Date.now());
+    return sent.id;
+  };
+  const read = (member = person.id) => {
+    const value = host.list(member);
+    assert.ok(isFollowUpSnapshot(value));
+    return value;
+  };
+  const date = iso(now + 2 * 24 * HOUR).slice(0, 10);
+  const quote = `${date} at 11:00`;
+  const note = `Remind me to send the harbour invoice on ${quote}.`;
+  answer = (input) => ({
+    items: input.sources.flatMap(({ text }, source) =>
+      text.startsWith("Remind me") || text.startsWith("I will")
+        ? [
+            {
+              source,
+              evidence: text,
+              title: text.slice(0, text.indexOf(" on ")).replace("Remind me to send", "Send"),
+              reason: "You asked for it.",
+              draft: "",
+              due: `${/\d{4}-\d{2}-\d{2}/u.exec(text)?.[0]}T11:00`,
+              dateQuote: /\d{4}-\d{2}-\d{2} at 11:00/u.exec(text)?.[0] ?? "",
+              topic: "commitment" as const,
+              replaces: null,
+            },
+          ]
+        : [],
+    ),
+    resolved: [],
+  });
+  const harbour = await create("Harbour");
+  const quiet = await create("Quiet");
+  const { revision, settings } = read();
+  host.change(person.id, {
+    kind: "settings",
+    revision,
+    settings: {
+      ...settings,
+      ...defaultFollowUpSettings("UTC"),
+      enabled: true,
+      alerts: true,
+      startHour: 0,
+      endHour: 24,
+    },
+    recent: false,
+  });
+  assert.deepEqual(
+    read()
+      .channels?.map(({ id, name, included }) => ({ id, name, included }))
+      .sort(byName),
+    [
+      { id: harbour, name: "Harbour", included: true },
+      { id: quiet, name: "Quiet", included: true },
+    ],
+  );
+  const messageId = await tell(harbour, note);
+  await tell(harbour, note.replace("harbour", "garden"), other);
+  await fire(10 * MINUTE, host);
+  const saved = read();
+  assert.equal(saved.items.length, 1);
+  const [item] = saved.items;
+  assert.ok(item);
+  assert.deepEqual(item.channel, { id: harbour, messageId, name: "Harbour" });
+  assert.equal(item.messageId, null);
+  assert.equal(item.agentId, "grace");
+  assert.equal(item.dueAt, `${date}T11:00:00.000Z`);
+  const own = reviews.filter((input) => input.sources.some(({ text }) => text.includes("harbour")));
+  assert.equal(own.length, 1);
+  assert.ok(own.every((input) => input.sources.every(({ text }) => !text.includes("garden"))));
+  pass("A reminder in a channel with two agents gives one item that links to the message, only for its writer");
+
+  const thread = randomUUID();
+  await runCauseEffect(
+    channels.threadCommand(
+      { type: "create", operationId: randomUUID(), threadId: thread, channelId: harbour, title: "Invoices" },
+      person,
+    ),
+  );
+  await tell(thread, note);
+  const inThread = await tell(thread, note.replace("harbour invoice", "ferry timetable"));
+  await fire(10 * MINUTE, host);
+  assert.equal(read().items.length, 2);
+  assert.deepEqual(read().items.find((entry) => entry.channel?.id === thread)?.channel, {
+    id: thread,
+    messageId: inThread,
+    name: "Harbour",
+  });
+  pass("A side thread is a source and shows the name of its channel. A repeated reminder stays one item");
+
+  host.change(person.id, { kind: "channels", include: [], exclude: [quiet] });
+  const before = reviews.length;
+  await tell(quiet, note.replace("harbour invoice", "museum tickets"));
+  await fire(HOUR, host);
+  assert.equal(reviews.length, before);
+  assert.equal(read().items.length, 2);
+  assert.throws(() => host.change(person.id, { kind: "channels", include: [], exclude: ["missing"] }));
+  host.change(person.id, { kind: "channels", include: [quiet], exclude: [] });
+  host.change(person.id, { kind: "review" });
+  await fire(MINUTE, host);
+  assert.ok(read().items.some((entry) => entry.channel?.id === quiet));
+  pass("A channel that is off is not read. A check after it is on again finds its message");
+
+  now = Date.parse(`${date}T10:30:00.000Z`);
+  await fire(0, host);
+  await fire(HOUR, host);
+  assert.deepEqual(turns, []);
+  assert.ok(emitted.some(({ member, alert, posts }) => member === person.id && alert && posts === 0));
+  pass("A channel item gives a private alert. No agent writes about it in a chat or a channel");
+
+  host.change(person.id, { kind: "channels", include: [], exclude: [harbour] });
+  assert.deepEqual(
+    read().items.map((entry) => entry.channel?.id),
+    [quiet],
+  );
+  const [last] = read().items;
+  assert.ok(last?.channel);
+  const source = channels.store.message(quiet, last.channel.messageId);
+  assert.ok(source);
+  channels.store.deleteMessage(channels.store.get(quiet), source);
+  assert.deepEqual(read().items, []);
+  pass("An excluded channel drops the items of its messages and threads. A deleted message drops its item");
+}
+const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 const chat = () => database.readLatestConversation("ada", "main-ada", 50).messages;
 const proactive = () => chat().filter((message) => message.turnId?.startsWith("proactive-"));
 const of = (member: string) => events.filter((entry) => entry.member === member);
@@ -735,6 +939,7 @@ try {
     pass(`${kind} holds the alert while a message that can finish the plan runs, and reads it when the turn ends`);
   }
   busy = false;
+  await channelFollowUps();
 
   writeFileSync(
     join(output, "report.json"),

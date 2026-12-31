@@ -67,7 +67,7 @@ const Navigation = createSimpleContext({
 
     const search = createGlobalSearchVisibility();
     const [messageFocusRequest, setMessageFocusRequest] = createSignal<{
-      agentId: string;
+      ownerId: string;
       messageId: string;
       nonce: number;
     } | null>(null);
@@ -203,7 +203,7 @@ const Navigation = createSimpleContext({
       try {
         const page = await loadAgentMessagePage(agentId, messageId);
         if (!page) return false;
-        setMessageFocusRequest({ agentId, messageId, nonce: Date.now() });
+        setMessageFocusRequest({ ownerId: agentId, messageId, nonce: Date.now() });
         try {
           let readBoundary = page.messages.at(-1)?.id ?? messageId;
           try {
@@ -233,6 +233,11 @@ const Navigation = createSimpleContext({
         }
         return false;
       }
+    }
+
+    async function openChannelMessage(channelId: string, messageId: string): Promise<void> {
+      if (!(await channels.openMessage(channelId, messageId)) || !scopeIsCurrent()) return;
+      setMessageFocusRequest({ ownerId: channelId, messageId, nonce: Date.now() });
     }
 
     const threadShown = (agentId: string, thread: string | undefined): boolean => {
@@ -330,6 +335,7 @@ const Navigation = createSimpleContext({
       openCreatedAgent,
       selectDirectMember,
       openAgentMessage,
+      openChannelMessage,
       messageFocusRequest,
       globalSearchOpen: search.open,
       setGlobalSearchVisibility: search.setOpen,

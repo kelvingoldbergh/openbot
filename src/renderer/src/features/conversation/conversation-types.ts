@@ -236,7 +236,7 @@ export interface ConversationProps {
   skillsMarketplaceOpen?: boolean | undefined;
   globalOverlayOpen: boolean;
   settingsRequest: AgentSettingsRequest | null;
-  messageFocusRequest: { agentId: string; messageId: string; nonce: number } | null;
+  messageFocusRequest: { ownerId: string; messageId: string; nonce: number } | null;
   queue: QueueSnapshot | undefined;
   channelWork?: { channelId: string; channelName: string } | null | undefined;
   waits?: readonly AgentWait[] | undefined;

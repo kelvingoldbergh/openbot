@@ -649,6 +649,7 @@ import {
 import { reportOriginalFailure } from "./effect-boundary";
 import { assistanceModel } from "./follow-ups/assistance-review";
 import { calendarApps } from "./follow-ups/calendar-apps";
+import { channelPersonMessage, followUpChannels } from "./follow-ups/channels";
 import { type FollowUpModel, followUpComposer, followUpFailureReason, followUpReviewer } from "./follow-ups/review";
 import { FollowUps } from "./follow-ups/service";
 import type { FollowUpSources } from "./follow-ups/sources";
@@ -1654,6 +1655,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     const composeFollowUp = followUpComposer(followUpModel);
     this.followUps = new FollowUps({
       database: store.database,
+      channels: followUpChannels(() => this.channels.store),
       agents: () => this.listAgents(),
       timezone: options.chosenTimezone,
       agent: (id) => store.get(id),
@@ -2780,6 +2782,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       },
     });
     this.channels = new ChannelService(store.database, mailbox, new ChannelImages(store.channelImagesRoot), {
+      personMessage: (row) => {
+        const message = channelPersonMessage(row);
+        if (message) this.followUps.channelMessage(row.channelId, message);
+      },
       agents: () => withoutWorkflowBuilder(this.listAgents()),
       generate: (lead, prompt, fallbacks = [], background = false) =>
         Effect.gen({ self: this }, function* () {

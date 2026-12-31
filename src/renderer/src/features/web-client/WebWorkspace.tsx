@@ -1369,7 +1369,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
     }),
   );
   const [messageFocusRequest, setMessageFocusRequest] = createSignal<{
-    agentId: string;
+    ownerId: string;
     messageId: string;
     nonce: number;
   } | null>(null);
@@ -1447,7 +1447,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
   async function openSelectedMessage(agentId: string, messageId: string): Promise<boolean> {
     if (workspace.state.selectedId !== agentId) return false;
     const found = await workspace.openSearchMessage(messageId);
-    if (found) setMessageFocusRequest({ agentId, messageId, nonce: Date.now() });
+    if (found) setMessageFocusRequest({ ownerId: agentId, messageId, nonce: Date.now() });
     return found;
   }
   function hostAdmin(serverId?: string): WebAdminRuntime {
@@ -4289,9 +4289,16 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
       await connectFollowUpHost(id);
       openMarketplace();
     },
-    openMessage: async (id, agentId, messageId) => {
+    openMessage: async (id, { agentId, messageId, channelId }) => {
       await connectFollowUpHost(id);
       showAgentsPage();
+      if (channelId) {
+        userOpensChat("channel", channelId);
+        setMobilePane("conversation");
+        if (await channels.openMessage(channelId, messageId))
+          setMessageFocusRequest({ ownerId: channelId, messageId, nonce: Date.now() });
+        return;
+      }
       agentThreads()?.tabs.open(agentId, MAIN_THREAD_ID);
       await openMessage(agentId, messageId);
     },

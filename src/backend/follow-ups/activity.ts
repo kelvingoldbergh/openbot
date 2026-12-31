@@ -66,6 +66,8 @@ export function changeActivity(
     case "watch":
     case "unwatch":
       return [];
+    case "channels":
+      return [{ action: "sources" }];
     default: {
       const entry = before.items.find(({ item }) => item.id === change.id);
       const action = change.kind === "item" ? change.action : change.kind;

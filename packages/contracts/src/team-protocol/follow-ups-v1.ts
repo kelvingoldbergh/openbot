@@ -34,6 +34,7 @@ export const FOLLOW_UP_ROUTES = {
 export { FOLLOW_UP_TOPICS, type FollowUpTopic } from "../follow-up-preferences";
 export const FOLLOW_UP_LIMITS = {
   agents: 100,
+  channels: 500,
   items: 80,
   pending: 60,
   watches: 5,
@@ -88,6 +89,13 @@ export interface FollowUpItem {
   updatedAt: string;
   sourceAt: string;
   previous?: { messageId: string; evidence: string; sourceAt: string };
+  channel?: { id: string; messageId: string; name?: string };
+}
+
+export interface FollowUpChannel {
+  id: string;
+  name: string;
+  included: boolean;
 }
 
 export interface FollowUpMailbox {
@@ -124,6 +132,7 @@ export interface FollowUpSnapshot {
   issue: FollowUpIssue | null;
   mailboxes: FollowUpMailbox[];
   githubAvailable: boolean;
+  channels?: FollowUpChannel[];
 }
 
 const ACTIONS = ["done", "dismiss", "reopen", "pin", "unpin", "unsnooze"] as const;
@@ -137,7 +146,8 @@ export type FollowUpChange =
   | { kind: "snooze"; id: string; until: string }
   | { kind: "undo"; id: string; updatedAt: string }
   | { kind: "edit"; id: string; title: string; dueAt: string | null; updatedAt: string }
-  | { kind: "forget"; revision: number };
+  | { kind: "forget"; revision: number }
+  | { kind: "channels"; include: string[]; exclude: string[] };
 
 export interface FollowUpStatus {
   ready: boolean;
@@ -259,6 +269,10 @@ export function isFollowUpChange(value: unknown): value is FollowUpChange {
       );
     case "forget":
       return integerInRange(value.revision, 0, Number.MAX_SAFE_INTEGER);
+    case "channels":
+      return (
+        unique(value.include, limits.channels, isIdentifier) && unique(value.exclude, limits.channels, isIdentifier)
+      );
     default:
       return false;
   }
@@ -292,7 +306,14 @@ export function isFollowUpItem(value: unknown): value is FollowUpItem {
         isIdentifier(value.previous.messageId) &&
         isBoundedString(value.previous.evidence, limits.evidence) &&
         date(value.previous.sourceAt) &&
-        value.previous.sourceAt < value.sourceAt))
+        value.previous.sourceAt < value.sourceAt)) &&
+    (value.channel === undefined ||
+      (value.source === "chat" &&
+        value.messageId === null &&
+        isDynamicRecord(value.channel) &&
+        isIdentifier(value.channel.id) &&
+        isIdentifier(value.channel.messageId) &&
+        (value.channel.name === undefined || isBoundedString(value.channel.name, 256))))
   );
 }
 
@@ -337,7 +358,17 @@ export function isFollowUpSnapshot(value: unknown): value is FollowUpSnapshot {
     value.mailboxes.length <= 10 &&
     value.mailboxes.every(
       (mailbox) => isDynamicRecord(mailbox) && isIdentifier(mailbox.id) && isBoundedString(mailbox.address, 320),
-    )
+    ) &&
+    (value.channels === undefined ||
+      (Array.isArray(value.channels) &&
+        value.channels.length <= limits.channels &&
+        value.channels.every(
+          (channel) =>
+            isDynamicRecord(channel) &&
+            isIdentifier(channel.id) &&
+            isBoundedString(channel.name, 256) &&
+            isBoolean(channel.included),
+        )))
   );
 }
 
@@ -400,27 +431,33 @@ const item = fields(
   {
     resumedAt: instant,
     previous: fields({ messageId: identifier, evidence: string(limits.evidence), sourceAt: instant }),
+    channel: fields({ id: identifier, messageId: identifier }, { name: string(256) }),
   },
 );
-const snapshot = fields({
-  preferences: nullable(personal),
-  included: boolean,
-  agents: list(fields({ id: identifier, name: string(256) }), 500),
-  settings,
-  revision: count,
-  items: list(item, limits.items),
-  today: list(identifier, 3),
-  reviewing: boolean,
-  pending: count,
-  watches: list(fields({ repo: string(140), number: count, nextCheck: instant }), 5),
-  unwatched: list(fields({ repo: string(140), number: count }), 5),
-  lastCheckedAt: nullable(instant),
-  nextCheckAt: nullable(instant),
-  reviewsToday: count,
-  issue: nullable(oneOf(...FOLLOW_UP_ISSUES)),
-  githubAvailable: boolean,
-  mailboxes: list(fields({ id: identifier, address: string(320) }), 10),
-});
+const snapshot = fields(
+  {
+    preferences: nullable(personal),
+    included: boolean,
+    agents: list(fields({ id: identifier, name: string(256) }), 500),
+    settings,
+    revision: count,
+    items: list(item, limits.items),
+    today: list(identifier, 3),
+    reviewing: boolean,
+    pending: count,
+    watches: list(fields({ repo: string(140), number: count, nextCheck: instant }), 5),
+    unwatched: list(fields({ repo: string(140), number: count }), 5),
+    lastCheckedAt: nullable(instant),
+    nextCheckAt: nullable(instant),
+    reviewsToday: count,
+    issue: nullable(oneOf(...FOLLOW_UP_ISSUES)),
+    githubAvailable: boolean,
+    mailboxes: list(fields({ id: identifier, address: string(320) }), 10),
+  },
+  {
+    channels: list(fields({ id: identifier, name: string(256), included: boolean }), limits.channels),
+  },
+);
 const change = variant({
   settings: fields({ kind: oneOf("settings"), settings, revision: count, recent: boolean }),
   review: fields({ kind: oneOf("review") }),
@@ -437,6 +474,11 @@ const change = variant({
     updatedAt: instant,
   }),
   forget: fields({ kind: oneOf("forget"), revision: count }),
+  channels: fields({
+    kind: oneOf("channels"),
+    include: list(identifier, limits.channels),
+    exclude: list(identifier, limits.channels),
+  }),
 });
 
 export const FOLLOW_UP_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
