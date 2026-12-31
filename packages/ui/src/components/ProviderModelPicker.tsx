@@ -310,16 +310,13 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       props.providerAccountId !== undefined &&
       props.providerAccountId !== null &&
       props.providerAccountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
-    const account = secondaryAccount
-      ? accounts?.find((candidate) => candidate.id === props.providerAccountId)
-      : undefined;
     const { fastServiceTier: _fast, ultrafastServiceTier: _ultrafast, cyberAccessPrograms: _cyber, ...rest } = option;
     const nextFast = speed ? speed.fastServiceTier : option.fastServiceTier;
     const nextUltrafast = speed ? speed.ultrafastServiceTier : option.ultrafastServiceTier;
-    const nextCyber = access
-      ? access.cyberAccessPrograms
-      : secondaryAccount && !account?.models
-        ? undefined
+    const nextCyber = secondaryAccount
+      ? access?.cyberAccessPrograms
+      : access
+        ? access.cyberAccessPrograms
         : option.cyberAccessPrograms;
     return {
       ...rest,

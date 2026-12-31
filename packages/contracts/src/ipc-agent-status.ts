@@ -186,7 +186,7 @@ export function accountModelAccessPrograms(
   model: string,
 ): AccountModelAccessPrograms | undefined {
   const account = accounts?.find((candidate) => candidate.id === accountId);
-  return [...(account?.models ?? []), ...(account?.modelAccessPrograms ?? [])].find((entry) => entry.id === model);
+  return [...(account?.modelAccessPrograms ?? []), ...(account?.models ?? [])].find((entry) => entry.id === model);
 }
 
 export const PROVIDER_ACCOUNT_LABEL_MAX_LENGTH = 60;

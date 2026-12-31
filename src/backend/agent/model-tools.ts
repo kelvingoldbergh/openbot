@@ -773,9 +773,7 @@ export function allowedCyberAccessPrograms(
   const accountId = choice.providerAccountId;
   if (accountId && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID) {
     const entry = accountModelAccessPrograms(accounts, accountId, choice.model);
-    if (entry) return hasDaybreakAccessProgram(entry.cyberAccessPrograms) ? entry.cyberAccessPrograms : undefined;
-    const account = accounts?.find((candidate) => candidate.id === accountId);
-    if (!account?.models) return undefined;
+    return hasDaybreakAccessProgram(entry?.cyberAccessPrograms) ? entry?.cyberAccessPrograms : undefined;
   }
   const model = models.find((candidate) => candidate.provider === "codex" && candidate.id === choice.model);
   return hasDaybreakAccessProgram(model?.cyberAccessPrograms) ? model?.cyberAccessPrograms : undefined;

@@ -3986,6 +3986,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     });
     this.#delegatedSubagents = new DelegatedSubagentRunner({
       listModels: () => this.listModels(),
+      accountModels: (provider, accountId) => this.#providers.accountModels(provider, accountId),
       agentModels: (choice) => this.agentModels(choice),
       hiddenModels: (provider) => this.#hiddenModels?.(provider),
       providerStatuses: () => this.getStatus().providers ?? [],

@@ -178,11 +178,10 @@ export function AgentRuntimeFields({
   const accountSpeed = model === undefined ? undefined : accountModelSpeed(accounts, accountId, model);
   const accountAccess = model === undefined ? undefined : accountModelAccessPrograms(accounts, accountId, model);
   const secondaryAccount = Boolean(accountId) && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
-  const accountRow = secondaryAccount ? accounts.find((account) => account.id === accountId) : undefined;
-  const cyberPrograms = accountAccess
-    ? accountAccess.cyberAccessPrograms
-    : secondaryAccount && !accountRow?.models
-      ? undefined
+  const cyberPrograms = secondaryAccount
+    ? accountAccess?.cyberAccessPrograms
+    : accountAccess
+      ? accountAccess.cyberAccessPrograms
       : selected?.cyberAccessPrograms;
   const enabled = available && !saving && options.length > 0;
   const showsModel = foreignProvider === undefined && (!hostDefault || provider !== undefined);

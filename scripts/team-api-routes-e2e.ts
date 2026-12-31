@@ -11654,25 +11654,18 @@ try {
   }
 
   {
-    const cyberCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY, AGENT_CYBER_ACCESS_CAPABILITY];
-    const noCyber = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY];
+    const cyberCapabilities = [AGENT_HIDDEN_CAPABILITY, TEAM_QUEUE_EDIT_CAPABILITY];
     await checkAdvertised(
       "the host advertises agent-cyber-access-v1 to a protocol 10 peer only",
       AGENT_CYBER_ACCESS_CAPABILITY,
       TEAM_PROTOCOL_V10,
     );
-    const writes = callsOf("updateAgent").length;
-    const unsupported = await call("POST", AGENT_CYBER_ACCESS_ROUTES.settings, {
-      token: bobToken,
-      json: { agentId: "agent-ada" },
-      capabilities: noCyber,
-      protocol: TEAM_PROTOCOL_V10,
-    });
     check(
-      "the Daybreak routes without the capability get 400 agentSettingsUnsupported",
-      errorIs(unsupported, 400, sourceText("error.team.agentSettingsUnsupported")),
-      summary(unsupported),
+      "protocol 10 clients do not advertise host-only agent-cyber-access-v1",
+      !teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).includes(AGENT_CYBER_ACCESS_CAPABILITY),
+      teamCapabilitiesForProtocol(TEAM_PROTOCOL_V10).length,
     );
+    const writes = callsOf("updateAgent").length;
     const models = await call("POST", AGENT_CYBER_ACCESS_ROUTES.models, {
       token: bobToken,
       json: {},

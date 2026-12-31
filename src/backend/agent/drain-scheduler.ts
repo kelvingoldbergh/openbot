@@ -2191,7 +2191,9 @@ export class DrainScheduler {
               ? this.#serviceTier(ownRun ?? this.#store.get(agent.id) ?? agent, client.provider)
               : {}),
             ...(client.provider === "codex"
-              ? this.#cyberAccessProgram(ownRun ?? this.#store.get(agent.id) ?? agent)
+              ? this.#cyberAccessProgram(
+                  ownRun ?? { ...agent, cyberAccessProgram: (this.#store.get(agent.id) ?? agent).cyberAccessProgram },
+                )
               : {}),
           };
           requestedThreadId = providerThreadId;

@@ -1,11 +1,13 @@
 import { agentProviderName } from "@openbot/contracts/agent-providers";
 import {
+  type AccountModelAccessPrograms,
   type AgentEvent,
   type AgentProviderId,
   type AgentStatus,
   type AgentSummary,
   DEFAULT_PROVIDER_ACCOUNT_ID,
   type ProviderAccountPoolStrategy,
+  type ProviderAccountStatus,
 } from "@openbot/contracts/ipc";
 import { CLAUDE_API_KEY_ACCOUNT_ID } from "@openbot/contracts/team-protocol/claude-api-key-v1";
 import { PROVIDER_ACCOUNT_MODELS_LIMIT } from "@openbot/contracts/team-protocol/provider-account-models-v1";
@@ -272,9 +274,10 @@ function accountChangeKeys(
     ),
     cyberAccess: JSON.stringify(
       rows.flatMap(({ row, accounts }) =>
-        accounts.flatMap(({ id, modelAccessPrograms }) =>
-          modelAccessPrograms ? [[row.id, id, modelAccessPrograms]] : [],
-        ),
+        accounts.flatMap((account) => {
+          const programs = accountAccessPrograms(account);
+          return programs ? [[row.id, account.id, programs]] : [];
+        }),
       ),
     ),
   };
@@ -342,13 +345,23 @@ function accountSpeeds(status: AgentStatus) {
   return { providers };
 }
 
+function accountAccessPrograms(account: ProviderAccountStatus): AccountModelAccessPrograms[] | undefined {
+  const seen = new Set((account.modelAccessPrograms ?? []).map((entry) => entry.id));
+  const own = (account.models ?? []).flatMap((model) =>
+    model.cyberAccessPrograms?.length && !seen.has(model.id)
+      ? [{ id: model.id, cyberAccessPrograms: model.cyberAccessPrograms }]
+      : [],
+  );
+  const combined = [...(account.modelAccessPrograms ?? []), ...own];
+  return combined.length ? combined : account.modelAccessPrograms;
+}
+
 function accountCyberAccess(status: AgentStatus) {
   const providers = (status.providers ?? []).flatMap((row) => {
-    const accounts = (row.accounts ?? []).flatMap(({ id, modelAccessPrograms }) =>
-      modelAccessPrograms
-        ? [{ accountId: id, models: modelAccessPrograms.slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT) }]
-        : [],
-    );
+    const accounts = (row.accounts ?? []).flatMap((account) => {
+      const programs = accountAccessPrograms(account);
+      return programs ? [{ accountId: account.id, models: programs.slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT) }] : [];
+    });
     return accounts.length ? [{ provider: row.id, accounts }] : [];
   });
   return { providers };

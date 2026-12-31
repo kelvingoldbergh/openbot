@@ -5011,7 +5011,7 @@ export class TeamApiServer {
         if (capability === AGENT_FAST_MODE_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_SPEED_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === AGENT_CYBER_ACCESS_CAPABILITY)
-          return this.#options.admin?.agentHost !== undefined || this.#options.providerAccounts !== undefined;
+          return this.#options.admin?.agentHost !== undefined && this.#options.providerAccounts !== undefined;
         if (capability === MODEL_STEERING_CAPABILITY) return this.#options.admin?.agentHost !== undefined;
         if (capability === VOICE_MESSAGE_AUDIO_CAPABILITY)
           return this.#options.admin?.agentHost !== undefined && this.#options.admin.voiceAudio !== undefined;

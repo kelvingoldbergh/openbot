@@ -32,10 +32,7 @@ import {
   AGENT_BUILTIN_MEMORY_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-builtin-memory-v1";
 import { AGENT_COMPACTION_SIZE_ROUTES } from "@openbot/contracts/team-protocol/agent-compaction-size-v1";
-import {
-  AGENT_CYBER_ACCESS_CAPABILITY,
-  AGENT_CYBER_ACCESS_ROUTES,
-} from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
+import { AGENT_CYBER_ACCESS_ROUTES } from "@openbot/contracts/team-protocol/agent-cyber-access-v1";
 import { AGENT_DEFAULTS_CAPABILITY, AGENT_DEFAULTS_ROUTES } from "@openbot/contracts/team-protocol/agent-defaults-v1";
 import {
   AGENT_EMAIL_SEND_CAPABILITY,
@@ -456,21 +453,19 @@ export async function routeAgentCyberAccess(
   accounts: TeamApiProviderAccounts | undefined,
   hiddenAgentIds: ReadonlySet<string>,
 ): Promise<RouteOutcome> {
-  const { method, url, capabilities, member, request, json } = context;
+  const { method, url, member, request, json } = context;
   const models = method === "POST" && url.pathname === AGENT_CYBER_ACCESS_ROUTES.models;
   const accountModels = method === "POST" && url.pathname === AGENT_CYBER_ACCESS_ROUTES.accountModels;
   const read = method === "POST" && url.pathname === AGENT_CYBER_ACCESS_ROUTES.settings;
   const update = method === "POST" && url.pathname === AGENT_CYBER_ACCESS_ROUTES.update;
   if (!models && !accountModels && !read && !update) return "unmatched";
   if (accountModels) {
-    if (!accounts || !capabilities.has(AGENT_CYBER_ACCESS_CAPABILITY))
-      throw new HttpError(400, sourceText("error.team.providersUnsupported"));
+    if (!accounts) throw new HttpError(400, sourceText("error.team.providersUnsupported"));
     requireAdmin(member);
     return json(200, accounts.cyberAccess());
   }
   const settings = admin?.agentHost;
-  if (!settings || !capabilities.has(AGENT_CYBER_ACCESS_CAPABILITY))
-    throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
+  if (!settings) throw new HttpError(400, sourceText("error.team.agentSettingsUnsupported"));
   const body = await readJson(request);
   if (models) return json(200, { models: settings.listCyberAccessModels() });
   requireVisibleBodyAgent(body, hiddenAgentIds);

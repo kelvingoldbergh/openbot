@@ -67,7 +67,21 @@ export function withHostProviderAccountCyberAccess(
       ...row,
       accounts: row.accounts.map((entry) => {
         const modelAccessPrograms = byAccount.get(`${row.provider}\n${entry.id}`);
-        return modelAccessPrograms?.length ? { ...entry, modelAccessPrograms } : entry;
+        if (!modelAccessPrograms?.length) return entry;
+        const byModel = new Map(
+          modelAccessPrograms.flatMap((model) =>
+            model.cyberAccessPrograms?.length ? [[model.id, model.cyberAccessPrograms] as const] : [],
+          ),
+        );
+        const models = entry.models?.map((model) => {
+          const cyberAccessPrograms = byModel.get(model.id);
+          return cyberAccessPrograms ? { ...model, cyberAccessPrograms } : model;
+        });
+        return {
+          ...entry,
+          modelAccessPrograms,
+          ...(models ? { models } : {}),
+        };
       }),
     })),
   };

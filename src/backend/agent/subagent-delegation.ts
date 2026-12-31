@@ -9,6 +9,8 @@ import {
   type AgentSummary,
   type ConversationSubagent,
   type ConversationSubagentStep,
+  type CyberAccessProgram,
+  DEFAULT_PROVIDER_ACCOUNT_ID,
   workspaceAccessEnforced,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isString } from "@openbot/contracts/runtime-values";
@@ -114,6 +116,7 @@ export type DelegatedSubagentParent = Pick<
 
 interface DelegatedSubagentDeps {
   readonly listModels: () => AgentModelOption[];
+  readonly accountModels: (provider: AgentProvider, accountId: string | undefined) => AgentModelOption[];
   readonly agentModels: (choice: Pick<AgentModelChoice, "provider" | "providerAccountId">) => AgentModelOption[];
   readonly hiddenModels: HiddenModels;
   readonly providerStatuses: () => readonly ProviderStatusRow[];
@@ -878,6 +881,7 @@ export class DelegatedSubagentRunner {
             cwd,
             sharedRoot,
             resolved.model,
+            resolved.accountId,
             input.task,
             role,
             useTools,
@@ -1043,6 +1047,7 @@ export class DelegatedSubagentRunner {
     cwd: string,
     sharedRoot: string,
     model: AgentModelOption,
+    accountId: string | undefined,
     task: string,
     role: DelegateTaskRole | null,
     useTools: boolean,
@@ -1151,7 +1156,7 @@ export class DelegatedSubagentRunner {
           model: model.id,
           effort: model.defaultReasoningEffort,
           ...(sandboxPolicy ? { sandboxPolicy } : {}),
-          ...(client.provider === "codex" ? cyberAccessProgramForTurn(parent.cyberAccessProgram, model) : {}),
+          ...(client.provider === "codex" ? this.#cyberAccessProgram(parent, model.id, accountId) : {}),
         },
         decodeRecordResponse,
       )
@@ -1159,6 +1164,17 @@ export class DelegatedSubagentRunner {
     active.childTurnId = getString(getRecord(turnResponse, "turn"), "id");
     return yield* Fiber.join(completion);
   });
+
+  #cyberAccessProgram(
+    parent: DelegatedSubagentParent,
+    modelId: string,
+    accountId: string | undefined,
+  ): { cyberAccessProgram?: CyberAccessProgram } {
+    const secondary = accountId !== undefined && accountId !== DEFAULT_PROVIDER_ACCOUNT_ID;
+    const models = secondary ? this.#deps.accountModels("codex", accountId) : this.#deps.listModels();
+    const model = models.find((candidate) => candidate.provider === "codex" && candidate.id === modelId);
+    return cyberAccessProgramForTurn(parent.cyberAccessProgram, model);
+  }
 
   #awaitChildTurn(
     client: AgentClient,
