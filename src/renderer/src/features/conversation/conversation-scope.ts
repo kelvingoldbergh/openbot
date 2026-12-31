@@ -401,6 +401,7 @@ export function createConversationViewScope(props: ConversationProps) {
     props,
     rightPanels,
     setRightPanels,
+    sidePanelShown,
     panels: sidePanels,
     setPanels: setSidePanels,
     setBrowserPipBounds,
@@ -2651,6 +2652,7 @@ export function createConversationViewScope(props: ConversationProps) {
             place();
             updateScrollFade();
             updateUnreadDividerVisibility();
+            if (!request.quiet) replyJump.mark(request.messageId);
           });
         });
       focus(0);
@@ -3156,6 +3158,7 @@ export function createConversationViewScope(props: ConversationProps) {
       if (agentId !== lastPanelAgentId) {
         const reset = resetPanelsForAgent(agentId, panel);
         if (!settingsRequested) keepSidePanelShown(agentId, reset);
+        panels.setSettledPanelOwner(agentId);
         if (agentId && !channel && !settingsRequested && !usesTouchLayout())
           setComposerFocusRequest((value) => value + 1);
       } else if (panel === "none" || isSidePanelMode(panel)) setSidePanelShown(isSidePanelMode(panel));
