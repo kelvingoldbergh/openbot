@@ -14,10 +14,11 @@ import { earlierFollowUpMessage } from "@openbot/team-client/follow-ups";
 import { Effect } from "effect";
 import type { ChannelStore } from "../src/backend/channel-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { channelPersonMessage, followUpChannels } from "../src/backend/follow-ups/channels";
+import { channelPersonMessage, channelSignal, followUpChannels } from "../src/backend/follow-ups/channels";
 import { HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
 import type { ComposeInput, ReviewInput, ReviewResult } from "../src/backend/follow-ups/review";
 import { type FollowUpPost, FollowUps, type FollowUpsOptions } from "../src/backend/follow-ups/service";
+import { recentSignals } from "../src/backend/follow-ups/sources";
 import { MailboxStore } from "../src/backend/mailbox-store";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { createChannelService } from "./channel-service-e2e-support";
@@ -350,6 +351,46 @@ async function channelFollowUps() {
   await fire(MINUTE, host);
   assert.ok(read().items.some((entry) => entry.channel?.id === quiet));
   pass("A channel that is off is not read. A check after it is on again finds its message");
+
+  const rows = (count: number, minutes: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `recent-${minutes}-${index}`,
+      author: "user" as const,
+      source: "user" as const,
+      status: "completed" as const,
+      createdAt: iso(now - (minutes + count - index) * MINUTE),
+      text: note,
+      senderMember: person,
+    }));
+  const recent = (direct: number, inChannels: number) => {
+    const found = recentSignals(
+      {
+        readLatestConversation: (agentId, threadId) => ({
+          agentId,
+          threadId,
+          revision: 0,
+          messages: rows(direct, 60),
+          hasMoreBefore: false,
+          activeTurnId: null,
+        }),
+      },
+      [person.id],
+      [agent],
+      now,
+      rows(inChannels, 0).map((message) => channelSignal(agent, harbour, message)),
+    );
+    return [found.filter((signal) => !signal.channelId).length, found.filter((signal) => signal.channelId).length];
+  };
+  assert.deepEqual(
+    [recent(20, 20), recent(20, 2), recent(3, 20), recent(20, 0)],
+    [
+      [6, 6],
+      [10, 2],
+      [3, 9],
+      [12, 0],
+    ],
+  );
+  pass("A check of recent messages reads at most 12, and busy channels leave half of them for direct chats");
 
   now = Date.parse(`${date}T10:30:00.000Z`);
   await fire(0, host);

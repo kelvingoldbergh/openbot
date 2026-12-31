@@ -251,7 +251,7 @@ export function FollowUpSettingsForm(props: FollowUpFormProps) {
         <Show when={channels().length > 0}>
           <fieldset>
             <legend>{t("followUps.channels")}</legend>
-            <p>{t("followUps.channelsDetail")}</p>
+            <p class="follow-up-note">{t("followUps.channelsDetail")}</p>
             <Show when={channels().length > 6}>
               <Input
                 type="search"

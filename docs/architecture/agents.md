@@ -637,9 +637,12 @@ source and that the person can chat with. The item has `channel` with the channe
 ID, and `messageId` is null. An alert for it is always private. OpenBot does not post it in the channel or in
 the main chat of the agent, because other people can read a channel and the main chat does not have the
 source. The item opens the original message. The primary agent makes no suggestion from a channel.
-Every channel is a source by default, also a new one. The `channels` change of `follow-ups-v1` includes or
-excludes channels, and a thread follows its channel. An excluded channel loses its waiting messages and its
-items. The host keeps only the excluded IDs (`excludedChannels`), so there is no migration. The snapshot
+When a different agent becomes the reviewer, the waiting messages and items of the channel move to it. The
+earlier message of a changed item is in `channel.previous`, because released clients refuse `previous` on an
+item with no `messageId`. Every channel is a source by default, also a new one. The `channels` field of the
+`settings` change of `follow-ups-v1` includes or excludes channels, and a thread follows its channel. The host
+ignores the ID of a channel that the person cannot see. An excluded channel loses its waiting messages and its
+items. An archived channel stays in the list while it has items. The host keeps only the excluded IDs (`excludedChannels`), so there is no migration. The snapshot
 has `channels` only on a host that supports this, and a client shows the choice only then. This needs no
 capability.
 

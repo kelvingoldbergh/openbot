@@ -373,6 +373,8 @@ export function signalKey(signal: FollowUpSignal): string {
     .digest("base64url");
 }
 
+const RECENT_LIMIT = 12;
+
 export function recentSignals(
   database: Pick<OpenBotDatabase, "readLatestConversation">,
   senders: readonly string[],
@@ -380,9 +382,8 @@ export function recentSignals(
   now: number,
   inChannels: readonly FollowUpSignal[] = [],
 ) {
-  const newest = (signals: readonly FollowUpSignal[]) =>
-    [...signals].sort((a, b) => a.at.localeCompare(b.at)).slice(-12);
-  return newest(
+  const byTime = (signals: readonly FollowUpSignal[]) => [...signals].sort((a, b) => a.at.localeCompare(b.at));
+  const direct = byTime(
     agents.flatMap((agent) => {
       if (!agent.threadId) return [];
       return database
@@ -396,9 +397,8 @@ export function recentSignals(
         )
         .map((message) => chatSignal(agent, message));
     }),
-  )
-    .concat(newest(inChannels))
-    .sort((a, b) => a.at.localeCompare(b.at));
+  ).slice(-Math.max(RECENT_LIMIT / 2, RECENT_LIMIT - inChannels.length));
+  return byTime([...direct, ...byTime(inChannels).slice(-(RECENT_LIMIT - direct.length))]);
 }
 
 export function selected(state: FollowUpState, settings: FollowUpSettings): FollowUpState {
