@@ -236,6 +236,8 @@ const Navigation = createSimpleContext({
     }
 
     async function openChannelMessage(channelId: string, messageId: string): Promise<void> {
+      await Promise.resolve();
+      if (!scopeIsCurrent()) return;
       const found = await channels.openMessage(channelId, messageId);
       if (!scopeIsCurrent()) return;
       if (!found) {
