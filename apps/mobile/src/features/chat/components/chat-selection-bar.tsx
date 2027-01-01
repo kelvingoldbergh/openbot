@@ -1,6 +1,7 @@
 import { SELECTION_ACTION_INSTRUCTIONS, type SelectionAction } from "@openbot/contracts/selection-instruction";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
+import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useState } from "react";
 import { ScrollView, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
@@ -8,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { EASE_OUT_CSS } from "@/shared/lib/motion-values";
 import { useText } from "@/shared/lib/text";
+import { X } from "@/shared/ui/icons";
 import { ChatGlassButton } from "./chat-glass-icon-button";
 
 const PRESENCE_MS = 200;
@@ -44,14 +46,17 @@ export function ChatSelectionBar({
   liquidGlassAvailable,
   fallbackBackground,
   onAction,
+  onCancel,
 }: {
   visible: boolean;
   canSend: boolean;
   liquidGlassAvailable: boolean;
   fallbackBackground: ViewStyle["backgroundColor"];
   onAction: (instruction: string) => void;
+  onCancel?: () => void;
 }) {
   const { t } = useText();
+  const muted = useThemeColor("muted");
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { mounted, shown } = usePresence(visible);
@@ -68,6 +73,32 @@ export function ChatSelectionBar({
       contentContainerClassName="gap-2"
       contentContainerStyle={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }}
     >
+      {onCancel ? (
+        <Animated.View
+          style={{
+            transform: [{ translateY: shown || reducedMotion ? 0 : 8 }, { scale: shown || reducedMotion ? 1 : 0.97 }],
+            transitionProperty: "transform",
+            transitionDuration: PRESENCE_MS,
+            transitionDelay: 0,
+            transitionTimingFunction: EASE_OUT_CSS,
+          }}
+        >
+          <ChatGlassButton
+            accessibilityLabel={t("common.cancel")}
+            className="h-10 flex-row items-center gap-1 px-3"
+            fallbackBackground={fallbackBackground}
+            height={CAPSULE_HEIGHT}
+            hidden={!shown}
+            liquidGlassAvailable={liquidGlassAvailable}
+            onPress={onCancel}
+          >
+            <X size={16} color={String(muted)} />
+            <Typography.Paragraph type="body-sm" weight="semibold" className="text-muted">
+              {t("common.cancel")}
+            </Typography.Paragraph>
+          </ChatGlassButton>
+        </Animated.View>
+      ) : null}
       {ACTIONS.map(({ action, label }, index) => (
         <Animated.View
           key={action}

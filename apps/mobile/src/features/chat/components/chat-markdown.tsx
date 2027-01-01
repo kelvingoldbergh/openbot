@@ -1357,6 +1357,46 @@ function ChatChartTable({
   return <MarkdownBlocks tokens={tokens} presentation={presentation} inList={inList} />;
 }
 
+function mobileChartHeight(spec: ChatChartSpec): number {
+  if (Platform.OS !== "android") return CHAT_CHART_HEIGHT;
+  const chartType: string = spec.type;
+  if (
+    chartType === "radar" ||
+    chartType === "scatter" ||
+    chartType === "donut" ||
+    chartType === "pie" ||
+    chartType === "treemap" ||
+    chartType === "sankey"
+  ) {
+    return 300;
+  }
+  if (spec.horizontal && spec.rows.length > 4) {
+    return Math.min(420, Math.max(260, spec.rows.length * 44 + 80));
+  }
+  return 272;
+}
+
+function mobileChartMinWidth(spec: ChatChartSpec): number | null {
+  if (Platform.OS !== "android") return null;
+  const chartType: string = spec.type;
+  if (chartType === "radar") return 420;
+  if (chartType === "scatter") return 440;
+  if (chartType === "heatmap" || chartType === "gantt") {
+    return Math.max(480, spec.columns.length * 76 + 80);
+  }
+  if (
+    (chartType === "bar" || chartType === "column" || chartType === "line" || chartType === "area") &&
+    !spec.horizontal
+  ) {
+    const seriesCount = Math.max(1, spec.columns.length - 1);
+    if (spec.rows.length >= 4 || seriesCount >= 3) {
+      const perRow = spec.stacked ? 72 : Math.max(76, seriesCount * 36 + 32);
+      return Math.min(1400, Math.max(420, spec.rows.length * perRow + 56));
+    }
+  }
+  return null;
+}
+
 function ChatChart({
   token,
   spec,
@@ -1382,12 +1422,32 @@ function ChatChart({
   const chartArea = useAnimatedRef();
   const addNoHoldArea = useContext(ChatNoHoldAreaContext);
   useEffect(() => addNoHoldArea?.(chartArea), [addNoHoldArea, chartArea]);
+  const isAndroidChart = Platform.OS === "android";
+  const chartHeight = mobileChartHeight(spec);
+  const minChartWidth = mobileChartMinWidth(spec);
+  const chartContent =
+    settled && shown ? (
+      <ChartView
+        source={source}
+        title={title}
+        height={chartHeight}
+        scroll={false}
+        unavailable={
+          <>
+            {reference && paragraph(reference, presentation, false)}
+            <MarkdownTable token={table} presentation={presentation} copyActions={false} />
+          </>
+        }
+      />
+    ) : (
+      <View style={{ height: chartHeight }} />
+    );
   const chartCard = (
     <View
-      className="gap-2 px-3 pt-2.5 pb-3"
+      className={isAndroidChart ? "gap-2 px-2 pt-2.5 pb-3" : "gap-2 px-3 pt-2.5 pb-3"}
       style={{ borderRadius: 16, borderCurve: "continuous", backgroundColor: card }}
     >
-      <View className="flex-row items-center gap-2">
+      <View className={isAndroidChart ? "flex-row items-center gap-2 px-1" : "flex-row items-center gap-2"}>
         <Text
           selectable={presentation.selectable}
           style={[
@@ -1402,7 +1462,7 @@ function ChatChart({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("mobile.chat.chart.open")}
-          hitSlop={10}
+          hitSlop={isAndroidChart ? 12 : 10}
           onPress={() => {
             void haptics.impact("soft");
             const previewId = storeCodePreview({
@@ -1413,27 +1473,26 @@ function ChatChart({
             });
             router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
           }}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+          className={isAndroidChart ? "rounded-lg p-1.5" : undefined}
+          style={({ pressed }) => ({
+            opacity: pressed ? 0.5 : 1,
+            ...(isAndroidChart ? { backgroundColor: "rgba(127, 127, 127, 0.14)" } : null),
+          })}
         >
           <Maximize2 size={16} color={tone?.muted ?? headerText} />
         </Pressable>
       </View>
       <Animated.View ref={chartArea}>
-        {settled && shown ? (
-          <ChartView
-            source={source}
-            title={title}
-            height={CHAT_CHART_HEIGHT}
-            scroll={false}
-            unavailable={
-              <>
-                {reference && paragraph(reference, presentation, false)}
-                <MarkdownTable token={table} presentation={presentation} copyActions={false} />
-              </>
-            }
-          />
+        {minChartWidth !== null ? (
+          <ChatHorizontalScrollView
+            showsHorizontalScrollIndicator
+            nestedScrollEnabled
+            contentContainerStyle={{ minWidth: minChartWidth }}
+          >
+            <View style={{ width: minChartWidth }}>{chartContent}</View>
+          </ChatHorizontalScrollView>
         ) : (
-          <View style={{ height: CHAT_CHART_HEIGHT }} />
+          chartContent
         )}
       </Animated.View>
     </View>

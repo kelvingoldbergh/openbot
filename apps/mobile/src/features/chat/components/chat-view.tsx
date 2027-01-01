@@ -9,7 +9,7 @@ import { router, useIsFocused } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Keyboard, Pressable, useColorScheme, View } from "react-native";
+import { BackHandler, Keyboard, Pressable, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
 import Animated, { useSharedValue } from "react-native-reanimated";
@@ -1342,6 +1342,14 @@ export function ChatView({
     [],
   );
   const dismissSelection = useCallback(() => setSelection(null), []);
+  useEffect(() => {
+    if (!selection) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      dismissSelection();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selection, dismissSelection]);
   const listUpload = useMemo(
     () =>
       sendingMessage && sendingUpload && !sendingToQueue
@@ -1638,6 +1646,7 @@ export function ChatView({
                   liquidGlassAvailable={liquidGlassAvailable}
                   fallbackBackground={fieldBackground}
                   onAction={sendSelectionAction}
+                  onCancel={dismissSelection}
                 />
                 {notice ? (
                   <Typography.Paragraph

@@ -18,6 +18,7 @@ import { saveVoiceSettings, useVoiceSettings } from "@/features/voice/model/voic
 import { CoveringMenuView } from "@/shared/components/covering-menu-view";
 import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
+import { isAndroid } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import {
@@ -270,7 +271,7 @@ export function MessageActionsScreen() {
                 router.back();
               }}
             >
-              <Typography>{t("mobile.chat.message.selectText")}</Typography>
+              <Typography>{isAndroid ? "Select for AI" : t("mobile.chat.message.selectText")}</Typography>
             </SettingsRow>
           ) : null}
         </SettingsSection>

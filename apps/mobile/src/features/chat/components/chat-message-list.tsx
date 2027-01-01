@@ -234,7 +234,7 @@ const ROW_STYLE = { paddingBottom: CHAT_ROW_GAP };
 const LIST_PADDING = 16;
 const ANCHOR_SHOWN_SHARE = 0.25;
 const USER_BUBBLE_WIDTH = 0.92;
-const AGENT_CHART_WIDTH = 0.92;
+const AGENT_CHART_WIDTH = isAndroid ? 1 : 0.92;
 const ACTIVITY_LINE_CHARACTERS = 400;
 
 function activityLine(text: string): string {
@@ -1111,7 +1111,7 @@ const MessageRow = memo(function MessageRow({
     footer,
     body: fileBody,
     finished: finishedBody,
-    selectable: message.kind === "message" && message.author === "user" && !bubble,
+    selectable: isAndroid ? !selecting : message.kind === "message" && message.author === "user" && !bubble,
     color: textColor,
     tone,
     playback,
@@ -1457,11 +1457,7 @@ const MessageRow = memo(function MessageRow({
         <ChatMessageGesture
           selecting={selecting}
           onReply={shared.canReply && !message.progress ? () => actions.reply(message) : undefined}
-          onHold={
-            isAndroid && selectable && bubble
-              ? () => shared.actions.selectText(bubble, fileBody)
-              : messageActions.open
-          }
+          onHold={isAndroid ? undefined : messageActions.open}
         >
           {withReactions}
         </ChatMessageGesture>
@@ -1477,11 +1473,7 @@ const MessageRow = memo(function MessageRow({
           align="end"
           selecting={selecting}
           onReply={shared.canReply ? () => actions.reply(message) : undefined}
-          onHold={
-            isAndroid && selectable && bubble
-              ? () => shared.actions.selectText(bubble, fileBody)
-              : messageActions.open
-          }
+          onHold={isAndroid ? undefined : messageActions.open}
         >
           {withReactions}
         </ChatMessageGesture>
