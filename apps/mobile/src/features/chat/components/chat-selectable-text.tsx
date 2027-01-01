@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { type ColorValue, TextInput, type TextInputInstance } from "react-native";
 import { useFontScale } from "@/shared/lib/font-scale";
-import { isIOS } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { fieldDirectionStyle } from "@/shared/lib/text-direction";
 import { CHAT_TEXT_STYLES } from "./chat-text-styles";
@@ -27,7 +27,7 @@ export function ChatSelectableText({
   const input = useRef<TextInputInstance>(null);
   const selected = useRef({ layout: false, size: false });
   const selectAll = (step: "layout" | "size") => {
-    if (selected.current[step]) return;
+    if (isAndroid || selected.current[step]) return;
     selected.current[step] = true;
     if (input.current?.isFocused()) input.current.blur();
     input.current?.focus();
@@ -36,7 +36,7 @@ export function ChatSelectableText({
   return (
     <TextInput
       ref={input}
-      selectTextOnFocus
+      selectTextOnFocus={!isAndroid}
       onLayout={() => selectAll("layout")}
       accessibilityLabel={t("mobile.chat.message.text")}
       value={text}

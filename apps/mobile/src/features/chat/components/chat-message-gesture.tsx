@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
+import { isAndroid } from "@/shared/lib/platform";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { Reply } from "@/shared/ui/icons";
 import { ChatNoHoldAreaContext, ChatSwipeGestureContext, ChatTimeRevealContext } from "./chat-swipe-gesture";
@@ -149,7 +150,7 @@ export function ChatMessageGesture({
   }, [canReply, canHold, canRevealTime, offset, pressScale, listSwipe, timeReveal, noHoldAreas]);
 
   return (
-    <View className={align === "end" ? "max-w-full self-end" : "max-w-[92%] self-start"}>
+    <View className={align === "end" ? "max-w-full self-end" : isAndroid ? "max-w-full self-start" : "max-w-[92%] self-start"}>
       {iconShown ? (
         <Animated.View pointerEvents="none" className="absolute bottom-0 top-0 left-0 justify-center" style={iconStyle}>
           <Reply color={muted} size={22} style={MIRROR_IN_RTL} />
