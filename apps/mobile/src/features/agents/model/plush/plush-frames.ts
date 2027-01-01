@@ -36,9 +36,9 @@ import {
 } from "./plush-felt";
 
 export const PLUSH_FPS = 30;
-const LOOP_SECONDS = 6;
-const LOOP_FRAMES = LOOP_SECONDS * PLUSH_FPS;
-const LIFE_SWING = 0.8;
+const LOOP_SECONDS = 4.5;
+const LOOP_FRAMES = Math.round(LOOP_SECONDS * PLUSH_FPS);
+const LIFE_SWING = 2.2;
 const SETTLED = 4;
 
 export interface PlushGeometry {

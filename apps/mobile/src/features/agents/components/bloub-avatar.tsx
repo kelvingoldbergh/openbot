@@ -190,7 +190,7 @@ const PlushAvatar = memo(function PlushAvatar({
             {picture}
           </FlatBreath>
         ) : (
-          <>
+          <PlushMotion active={animate} busy={avatarMoodIsBusy(mood)} size={drawn}>
             {settling || !live ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
             {live ? (
               <PlushCanvas
@@ -206,7 +206,7 @@ const PlushAvatar = memo(function PlushAvatar({
                 fallback={picture}
               />
             ) : null}
-          </>
+          </PlushMotion>
         )}
       </Animated.View>
     </Animated.View>
@@ -214,6 +214,78 @@ const PlushAvatar = memo(function PlushAvatar({
 });
 
 const BREATH_MS = 1300;
+const PLUSH_BOB_MS = 720;
+const PLUSH_TILT_MS = 1280;
+const PLUSH_IDLE_MS = 1800;
+
+function PlushMotion({
+  active,
+  busy,
+  size,
+  children,
+}: {
+  active: boolean;
+  busy: boolean;
+  size: number;
+  children: ReactNode;
+}) {
+  const bobY = useSharedValue(0);
+  const tilt = useSharedValue(0);
+  const squash = useSharedValue(0);
+  useEffect(() => {
+    const easing = Easing.inOut(Easing.sin);
+    if (!active) {
+      bobY.set(withTiming(0, { duration: 240, easing }));
+      tilt.set(withTiming(0, { duration: 240, easing }));
+      squash.set(withTiming(0, { duration: 240, easing }));
+      return;
+    }
+    if (busy) {
+      const lift = Math.max(2, size * 0.065);
+      bobY.set(
+        withSequence(
+          withTiming(-lift, { duration: PLUSH_BOB_MS / 2, easing }),
+          withRepeat(withTiming(lift * 0.25, { duration: PLUSH_BOB_MS / 2, easing }), -1, true),
+        ),
+      );
+      tilt.set(
+        withSequence(
+          withTiming(-5, { duration: PLUSH_TILT_MS / 2, easing }),
+          withRepeat(withTiming(5, { duration: PLUSH_TILT_MS, easing }), -1, true),
+        ),
+      );
+      squash.set(
+        withSequence(
+          withTiming(1, { duration: PLUSH_BOB_MS / 2, easing }),
+          withRepeat(withTiming(-0.6, { duration: PLUSH_BOB_MS / 2, easing }), -1, true),
+        ),
+      );
+      return;
+    }
+    bobY.set(
+      withSequence(
+        withTiming(-Math.max(0.8, size * 0.025), { duration: PLUSH_IDLE_MS / 2, easing }),
+        withRepeat(withTiming(0.4, { duration: PLUSH_IDLE_MS, easing }), -1, true),
+      ),
+    );
+    tilt.set(withTiming(0, { duration: 300, easing }));
+    squash.set(
+      withSequence(
+        withTiming(0.35, { duration: PLUSH_IDLE_MS / 2, easing }),
+        withRepeat(withTiming(-0.2, { duration: PLUSH_IDLE_MS, easing }), -1, true),
+      ),
+    );
+  }, [active, busy, size, bobY, tilt, squash]);
+  const style = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: bobY.get() },
+      { rotate: `${tilt.get()}deg` },
+      { scaleX: 1 - squash.get() * 0.035 },
+      { scaleY: 1 + squash.get() * 0.04 },
+    ],
+  }));
+  return <Animated.View style={[{ width: size, height: size }, style]}>{children}</Animated.View>;
+}
 
 function FlatBreath({ amount, size, children }: { amount: number; size: number; children: ReactNode }) {
   const scale = useSharedValue(1);
