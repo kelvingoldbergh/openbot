@@ -38,6 +38,9 @@ export function ThinkingTextGradient({
   const bandStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: width * (BAND_START + BAND_TRAVEL * SWEEP_EASING(progress.get())) }],
   }));
+  const pulseStyle = useAnimatedStyle(() => ({
+    opacity: enabled && loops ? 0.6 + 0.4 * Math.abs(1 - 2 * progress.get()) : 1,
+  }));
   const copy = (color: ColorValue) => (
     <Typography.Paragraph
       type={type}
@@ -63,9 +66,20 @@ export function ThinkingTextGradient({
       </Svg>
     </Animated.View>
   );
+  if (isAndroid) {
+    return (
+      <Animated.View
+        style={[{ paddingLeft: 2, paddingRight: 1 }, pulseStyle]}
+        accessible={false}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {copy(foreground)}
+      </Animated.View>
+    );
+  }
   return (
     <View
-      style={isAndroid ? { paddingLeft: 2, paddingRight: 1 } : undefined}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessible={false}
       accessibilityElementsHidden
@@ -73,12 +87,8 @@ export function ThinkingTextGradient({
     >
       {copy(foreground)}
       {enabled && width > 0 ? (
-        <MaskedView
-          pointerEvents="none"
-          style={StyleSheet.absoluteFill}
-          maskElement={isAndroid ? copy("#000") : band("#000")}
-        >
-          {isAndroid ? band(muted) : copy(muted)}
+        <MaskedView pointerEvents="none" style={StyleSheet.absoluteFill} maskElement={band("#000")}>
+          {copy(muted)}
         </MaskedView>
       ) : null}
     </View>

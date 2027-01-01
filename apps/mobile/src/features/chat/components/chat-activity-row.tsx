@@ -6,6 +6,7 @@ import { BloubAvatarPreview } from "@/features/agents/components/bloub-avatar";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { haptics } from "@/shared/lib/haptics";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { isAndroid } from "@/shared/lib/platform";
 import { EASE_OUT, EASE_OUT_CSS } from "@/shared/lib/motion-values";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -50,6 +51,12 @@ function activityEntering() {
 
 function activityExiting() {
   "worklet";
+  if (isAndroid) {
+    return {
+      initialValues: { opacity: 1 },
+      animations: { opacity: withTiming(0, { duration: 120, easing: EASE_OUT, reduceMotion: ReduceMotion.Never }) },
+    };
+  }
   return {
     initialValues: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] },
     animations: {

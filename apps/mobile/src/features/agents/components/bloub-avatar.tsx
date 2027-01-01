@@ -14,6 +14,7 @@ import Animated, {
   useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
+  useFrameCallback,
   useSharedValue,
   withRepeat,
   withSequence,
@@ -239,72 +240,44 @@ function PlushMotion({
   const bobY = useSharedValue(0);
   const tilt = useSharedValue(0);
   const squash = useSharedValue(0);
-  useEffect(() => {
-    const easing = Easing.inOut(Easing.sin);
-    if (!active) {
-      bobY.set(withTiming(0, { duration: 240, easing }));
-      tilt.set(withTiming(0, { duration: 240, easing }));
-      squash.set(withTiming(0, { duration: 240, easing }));
-      return;
-    }
+  const motionClock = useFrameCallback(() => {
+    const now = Date.now();
     if (busy) {
       const lift = Math.max(2, size * 0.065);
-      bobY.set(
-        withSequence(
-          withTiming(-lift, { duration: PLUSH_BOB_MS / 2, easing }),
-          withRepeat(withTiming(lift * 0.25, { duration: PLUSH_BOB_MS / 2, easing }), -1, true),
-        ),
-      );
-      tilt.set(
-        withSequence(
-          withTiming(-5, { duration: PLUSH_TILT_MS / 2, easing }),
-          withRepeat(withTiming(5, { duration: PLUSH_TILT_MS, easing }), -1, true),
-        ),
-      );
-      squash.set(
-        withSequence(
-          withTiming(1, { duration: PLUSH_BOB_MS / 2, easing }),
-          withRepeat(withTiming(-0.6, { duration: PLUSH_BOB_MS / 2, easing }), -1, true),
-        ),
-      );
+      const bobPhase = ((now % PLUSH_BOB_MS) / PLUSH_BOB_MS) * Math.PI * 2;
+      const tiltPeriod = PLUSH_TILT_MS * 2;
+      const tiltPhase = ((now % tiltPeriod) / tiltPeriod) * Math.PI * 2;
+      bobY.set(-lift * 0.375 + Math.cos(bobPhase) * (lift * 0.625));
+      tilt.set(5 * Math.sin(tiltPhase));
+      squash.set(0.2 + 0.8 * Math.cos(bobPhase));
       return;
     }
     if (waiting) {
       const waitLift = Math.max(1.2, size * 0.04);
-      bobY.set(
-        withSequence(
-          withTiming(-waitLift, { duration: 750, easing }),
-          withRepeat(withTiming(waitLift * 0.25, { duration: 1500, easing }), -1, true),
-        ),
-      );
-      tilt.set(
-        withSequence(
-          withTiming(-3, { duration: 950, easing }),
-          withRepeat(withTiming(3, { duration: 1900, easing }), -1, true),
-        ),
-      );
-      squash.set(
-        withSequence(
-          withTiming(0.65, { duration: 750, easing }),
-          withRepeat(withTiming(-0.35, { duration: 1500, easing }), -1, true),
-        ),
-      );
+      const bobPhase = ((now % 3000) / 3000) * Math.PI * 2;
+      const tiltPhase = ((now % 3800) / 3800) * Math.PI * 2;
+      bobY.set(-waitLift * 0.375 + Math.cos(bobPhase) * (waitLift * 0.625));
+      tilt.set(3 * Math.sin(tiltPhase));
+      squash.set(0.15 + 0.5 * Math.cos(bobPhase));
       return;
     }
-    bobY.set(
-      withSequence(
-        withTiming(-Math.max(0.8, size * 0.025), { duration: PLUSH_IDLE_MS / 2, easing }),
-        withRepeat(withTiming(0.4, { duration: PLUSH_IDLE_MS, easing }), -1, true),
-      ),
-    );
-    tilt.set(withTiming(0, { duration: 300, easing }));
-    squash.set(
-      withSequence(
-        withTiming(0.35, { duration: PLUSH_IDLE_MS / 2, easing }),
-        withRepeat(withTiming(-0.2, { duration: PLUSH_IDLE_MS, easing }), -1, true),
-      ),
-    );
-  }, [active, busy, waiting, size, bobY, tilt, squash]);
+    const idleLift = Math.max(0.8, size * 0.025);
+    const idlePeriod = PLUSH_IDLE_MS * 2;
+    const bobPhase = ((now % idlePeriod) / idlePeriod) * Math.PI * 2;
+    bobY.set((0.4 - idleLift) / 2 + Math.cos(bobPhase) * ((0.4 + idleLift) / 2));
+    tilt.set(0);
+    squash.set(0.075 + 0.275 * Math.cos(bobPhase));
+  }, false);
+  useEffect(() => {
+    const easing = Easing.inOut(Easing.sin);
+    motionClock.setActive(active);
+    if (!active) {
+      bobY.set(withTiming(0, { duration: 240, easing }));
+      tilt.set(withTiming(0, { duration: 240, easing }));
+      squash.set(withTiming(0, { duration: 240, easing }));
+    }
+    return () => motionClock.setActive(false);
+  }, [active, motionClock, bobY, tilt, squash]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },

@@ -10,7 +10,7 @@ const TINT_IN = 380;
 const TINT_OUT = 280;
 
 const CAPSULE_SHADOW = "0 6px 18px rgba(0, 0, 0, 0.07)";
-export const ANDROID_BLUR = isAndroid && Number(Platform.Version) >= 31;
+export const ANDROID_BLUR = false;
 
 export function GlassCapsule({
   liquidGlass,

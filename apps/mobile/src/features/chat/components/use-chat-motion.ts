@@ -15,6 +15,7 @@ import {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { perfMarks } from "@/features/screen-metrics/perf-marks";
+import { isAndroid } from "@/shared/lib/platform";
 import { clearChartTooltips } from "@/shared/components/chart-tooltips";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { MOTION_MS } from "@/shared/lib/motion-values";
@@ -110,7 +111,7 @@ export function useChatMotion(
           cancelAnimation(keyboardProgress);
           keyboardDismissed.set(false);
           if (keyboardFreeze.get()) scheduleOnRN(releaseSendFreeze);
-        } else if (!gestureMovesKeyboard) {
+        } else if (!gestureMovesKeyboard && !isAndroid) {
           keyboardDismissed.set(true);
           const timing = {
             duration: event.duration,

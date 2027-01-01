@@ -3918,7 +3918,7 @@ export const ChatMessageList = memo(function ChatMessageList({
     () => (
       <>
         <Animated.View
-          style={[responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null]}
+          style={[responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null, isAndroid ? { overflow: "hidden" } : null]}
           onLayout={activitySpace.onLayout}
         >
           <View style={activityConcealed ? CONCEALED : undefined}>

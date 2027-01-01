@@ -204,14 +204,21 @@ function AuthenticatedStack() {
     title: t("mobile.app.route.routine"),
   } as const;
   const formSheet = (sheetAllowedDetents: number[]) =>
-    ({
-      contentStyle: { backgroundColor: sheetBackground },
-      headerShown: false,
-      scrollEdgeEffects: { top: "hidden", bottom: "soft" },
-      presentation: "formSheet",
-      sheetAllowedDetents,
-      sheetGrabberVisible: true,
-    }) as const;
+    isAndroid
+      ? ({
+          presentation: "card",
+          animation: "fade_from_bottom",
+          headerShown: false,
+          contentStyle: { backgroundColor: sheetBackground },
+        } as const)
+      : ({
+          contentStyle: { backgroundColor: sheetBackground },
+          headerShown: false,
+          scrollEdgeEffects: { top: "hidden", bottom: "soft" },
+          presentation: "formSheet",
+          sheetAllowedDetents,
+          sheetGrabberVisible: true,
+        } as const);
   const { closeDrawer, openDrawer, nativeBackEnabled } = useAppDrawer();
   const drawerLabel = t("mobile.agent.home.openServers");
   const drawerOptions = {
@@ -668,19 +675,7 @@ function AuthenticatedStack() {
         <Stack.Screen name="turn-thinking" options={formSheet([0.85])} />
         <Stack.Screen name="subagent" options={formSheet([0.85])} />
         <Stack.Screen name="memory-changes" options={formSheet([0.85])} />
-        <Stack.Screen
-          name="settings"
-          options={
-            isAndroid
-              ? {
-                  presentation: "card",
-                  animation: "fade_from_bottom",
-                  headerShown: false,
-                  contentStyle: { backgroundColor: sheetBackground },
-                }
-              : formSheet([0.85])
-          }
-        />
+        <Stack.Screen name="settings" options={formSheet([0.85])} />
       </Stack>
     </>
   );

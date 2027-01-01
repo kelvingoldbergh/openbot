@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { isAndroid } from "@/shared/lib/platform";
 import { EASE_OUT } from "@/shared/lib/motion-values";
 
 const FADE = { duration: 150, easing: EASE_OUT, reduceMotion: ReduceMotion.Never } as const;
@@ -29,7 +30,7 @@ export function useAgentListReveal(ready: boolean, scope: string): AgentListReve
   const [finishedScope, setFinishedScope] = useState<string | null>(null);
   const switched = ready && finishedScope !== null && finishedScope !== scope;
   if (switched) setFinishedScope(scope);
-  const finished = switched || finishedScope === scope;
+  const finished = isAndroid || switched || finishedScope === scope;
   const [laidOutScope, setLaidOutScope] = useState<string | null>(null);
   const onLayout = useCallback(() => {
     if (!finished) setLaidOutScope(scope);

@@ -11,6 +11,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { isAndroid } from "@/shared/lib/platform";
 
 const OUTER_BLUR_LAYER_END = 0.94;
 export type BlurLayerCount = 2 | 3;
@@ -68,6 +69,21 @@ export const ProgressiveSheetBlur = memo(function ProgressiveSheetBlur({
     );
   }
 
+  if (isAndroid) {
+    return (
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={style}
+      >
+        <View
+          className={surface === "sheet" ? "flex-1 bg-sheet" : "flex-1 bg-background"}
+          style={{ opacity: colorScheme === "dark" ? 0.92 : 0.9 }}
+        />
+      </View>
+    );
+  }
   return (
     <View
       pointerEvents="none"

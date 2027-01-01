@@ -64,12 +64,17 @@ export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayi
     const current = playback.get();
     const last = current.frames.length - 1;
     if (!current.loop && current.index >= last) return;
-    const accumulated = elapsed.get() + Math.min(timeSincePreviousFrame ?? 0, 64);
-    const advance = Math.floor((accumulated * PLUSH_FPS) / 1000);
-    elapsed.set(accumulated - (advance * 1000) / PLUSH_FPS);
-    if (advance === 0) return;
-    const next = current.index + advance;
-    const index = current.loop ? next % current.frames.length : Math.min(next, last);
+    let index = current.index;
+    if (current.loop && current.frames.length > 1) {
+      index = Math.floor((Date.now() * PLUSH_FPS) / 1000) % current.frames.length;
+      if (index === current.index) return;
+    } else {
+      const accumulated = elapsed.get() + Math.min(timeSincePreviousFrame ?? 0, 64);
+      const advance = Math.floor((accumulated * PLUSH_FPS) / 1000);
+      elapsed.set(accumulated - (advance * 1000) / PLUSH_FPS);
+      if (advance === 0) return;
+      index = Math.min(current.index + advance, last);
+    }
     playback.modify((value) => {
       value.index = index;
       return value;
@@ -94,7 +99,11 @@ export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayi
     if (previous.loop && previous.geometry.key === geometry.key) return;
     let cancel = () => {};
     const loop = (entry: number) => {
-      cancel = preparePlushLoop(geometry, (sequence) => show(geometry, sequence, entry % sequence.frames.length, true));
+      cancel = preparePlushLoop(geometry, (sequence) => {
+        const count = sequence.frames.length;
+        const synced = count > 1 ? Math.floor((Date.now() * PLUSH_FPS) / 1000) % count : entry % count;
+        show(geometry, sequence, synced, true);
+      });
     };
     if (previous.geometry.key === geometry.key || previous.geometry.shape !== geometry.shape) {
       if (previous.geometry.key !== geometry.key) show(geometry, still, 0, false);
