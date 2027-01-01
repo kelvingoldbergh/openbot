@@ -448,11 +448,13 @@ function AnimatedChatBubble({
   const background = useAnimatedStyle(() => ({ opacity: shown.get() }));
   return (
     <Animated.View className={className} style={[style, BUBBLE_CORNER]}>
-      <Animated.View
-        pointerEvents="none"
-        className={fill ? undefined : "bg-control/60"}
-        style={[BUBBLE_CORNER, StyleSheet.absoluteFill, fill ? { backgroundColor: fill } : null, background]}
-      />
+      {isAndroid ? null : (
+        <Animated.View
+          pointerEvents="none"
+          className={fill ? undefined : "bg-control/60"}
+          style={[BUBBLE_CORNER, StyleSheet.absoluteFill, fill ? { backgroundColor: fill } : null, background]}
+        />
+      )}
       {children}
     </Animated.View>
   );
@@ -475,8 +477,8 @@ function StaticChatBubble({
   }
   return (
     <View
-      className={agent && !fill ? `${className} bg-control/60` : className}
-      style={[style, BUBBLE_CORNER, agent && fill ? { backgroundColor: fill } : null]}
+      className={agent && !fill && !isAndroid ? `${className} bg-control/60` : className}
+      style={[style, BUBBLE_CORNER, agent && fill && !isAndroid ? { backgroundColor: fill } : null]}
     >
       {children}
     </View>
@@ -1109,9 +1111,7 @@ const MessageRow = memo(function MessageRow({
     footer,
     body: fileBody,
     finished: finishedBody,
-    selectable: isAndroid
-      ? message.kind === "message" && !message.streaming && !waiting && !selecting
-      : message.kind === "message" && message.author === "user" && !bubble,
+    selectable: message.kind === "message" && message.author === "user" && !bubble,
     color: textColor,
     tone,
     playback,
@@ -1136,7 +1136,7 @@ const MessageRow = memo(function MessageRow({
           className={
             messageAuthor === "user"
               ? `max-w-full self-end px-4 py-3 ${userBubbleStyle || memberColor || plainBubbleFill ? "" : "bg-control/60"}`
-              : `max-w-full self-start ${waiting ? "" : "px-4 py-3"}`
+              : `max-w-full self-start ${waiting ? "" : isAndroid ? "px-0 py-1" : "px-4 py-3"}`
           }
           style={[
             { overflow: "hidden" },
@@ -1457,7 +1457,11 @@ const MessageRow = memo(function MessageRow({
         <ChatMessageGesture
           selecting={selecting}
           onReply={shared.canReply && !message.progress ? () => actions.reply(message) : undefined}
-          onHold={messageActions.open}
+          onHold={
+            isAndroid && selectable && bubble
+              ? () => shared.actions.selectText(bubble, fileBody)
+              : messageActions.open
+          }
         >
           {withReactions}
         </ChatMessageGesture>
@@ -1473,7 +1477,11 @@ const MessageRow = memo(function MessageRow({
           align="end"
           selecting={selecting}
           onReply={shared.canReply ? () => actions.reply(message) : undefined}
-          onHold={messageActions.open}
+          onHold={
+            isAndroid && selectable && bubble
+              ? () => shared.actions.selectText(bubble, fileBody)
+              : messageActions.open
+          }
         >
           {withReactions}
         </ChatMessageGesture>
