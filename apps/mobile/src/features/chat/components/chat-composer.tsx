@@ -1168,6 +1168,8 @@ export const ChatComposer = memo(function ChatComposer({
                       importantForAccessibility={voiceOpen ? "no-hide-descendants" : "auto"}
                       editable={fieldEnabled}
                       showSoftInputOnFocus={fieldEnabled}
+                      placeholder={isAndroid ? placeholderText : undefined}
+                      placeholderTextColor={isAndroid ? String(muted) : undefined}
                       className="min-w-0 font-sans text-foreground"
                       autoCorrect
                       autoCapitalize="sentences"
@@ -1183,7 +1185,7 @@ export const ChatComposer = memo(function ChatComposer({
                         lineHeight: fieldLineHeight,
                         paddingVertical: COMPOSER_FIELD_VERTICAL_PADDING / 2,
                         textAlignVertical: "top",
-                        ...(isAndroid ? { includeFontPadding: false } : null),
+                        ...(isAndroid ? { includeFontPadding: false, paddingHorizontal: 0, paddingLeft: 0, paddingRight: 0 } : null),
                         ...fieldDirection,
                       }}
                       onSelectionChange={({ nativeEvent: { selection } }) => {
@@ -1275,7 +1277,7 @@ export const ChatComposer = memo(function ChatComposer({
                     </TextInput>
                   </ComposerPasteTarget>
                 </Animated.View>
-                {displayText ? null : (
+                {displayText || isAndroid ? null : (
                   <Animated.View
                     accessible={false}
                     accessibilityElementsHidden
