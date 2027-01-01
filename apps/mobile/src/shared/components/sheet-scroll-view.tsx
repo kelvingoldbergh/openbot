@@ -1,3 +1,4 @@
+import { useSegments } from "expo-router";
 import type { NativeStackHeaderProps } from "expo-router/native-stack";
 import { HeaderHeightContext, HeaderShownContext, NavigationContext } from "expo-router/react-navigation";
 import { type PropsWithChildren, type ReactNode, type Ref, useContext, useLayoutEffect, useRef, useState } from "react";
@@ -17,7 +18,7 @@ import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
 import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
 import { useCoveredSheetPage } from "@/shared/lib/covered-sheet-page";
 import { isAndroid, isIOS } from "@/shared/lib/platform";
-import { isSheetHeader } from "@/shared/lib/sheet-header";
+import { isAndroidFormSheetRoute, isSheetHeader } from "@/shared/lib/sheet-header";
 
 const StyledKeyboardAwareScrollView = withUniwind(KeyboardAwareScrollView);
 const HEADER_BLUR_SCROLL = 32;
@@ -98,7 +99,9 @@ export function SheetScrollView({
   const stickyEdge = scrollEdgeEffect && !nativeHeader;
   const showCustomEdge = stickyEdge && isIOS;
   const androidFade = isAndroid && !header && (headerShown || scrollEdgeEffect) && !androidBlurHeader;
-  const androidNoHeaderTopInset = isAndroid && !headerShown && !header ? insets.top : 0;
+  const segments = useSegments();
+  const inAndroidFormSheet = isAndroid && segments.some((segment) => isAndroidFormSheetRoute(segment));
+  const androidNoHeaderTopInset = isAndroid && !headerShown && !header && !inAndroidFormSheet ? insets.top : 0;
   const [viewportHeight, setViewportHeight] = useState(0);
   const androidScrollProps = isAndroid
     ? {

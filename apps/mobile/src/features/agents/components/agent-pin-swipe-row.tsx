@@ -4,6 +4,7 @@ import { ChatDragArea, type useChatDrag } from "@/features/agents/components/cha
 import { useAppDrawer } from "@/features/servers/components/app-drawer-shell";
 import { SwipeActionRow } from "@/shared/components/swipe-action-row";
 import { useText } from "@/shared/lib/text";
+import { isAndroid } from "@/shared/lib/platform";
 import { Pin, PinOff } from "@/shared/ui/icons";
 
 export function AgentPinSwipeRow({
@@ -37,6 +38,7 @@ export function AgentPinSwipeRow({
       openingGesture={openingGesture}
       dragGesture={drag?.gesture}
       dormant={dormant}
+      actionsOnDemand={isAndroid}
       background={background}
       closeLabel={t("mobile.agent.pin.closeAction", { name: agentName })}
       action={{

@@ -4,6 +4,7 @@ import type { AvatarColor, AvatarHue } from "@openbot/contracts/ipc";
 import { ImageFormat, Skia } from "@shopify/react-native-skia";
 import { Directory, File, Paths } from "expo-file-system";
 import * as FileSystem from "expo-file-system/legacy";
+import { isAndroid } from "@/shared/lib/platform";
 import { focusEyes } from "./eyes-focus";
 import { drawFlat, drawFlatEyes, flatGeometryKey, flatRestFrame, flatUnit } from "./flat-draw";
 import { loadPlushArt } from "./plush-assets";
@@ -148,7 +149,10 @@ export function savedPlushPicture(spec: PlushPictureSpec): string | null {
   }
 }
 
-const nextIdle = () => new Promise<void>((resolve) => requestIdleCallback(() => resolve()));
+const nextIdle = () =>
+  isAndroid
+    ? new Promise<void>((resolve) => setTimeout(resolve, 0))
+    : new Promise<void>((resolve) => requestIdleCallback(() => resolve()));
 
 export function loadPlushPicture(spec: PlushPictureSpec): Promise<string | null> {
   const name = plushPictureName(spec);

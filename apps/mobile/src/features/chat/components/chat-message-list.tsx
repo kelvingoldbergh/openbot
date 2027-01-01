@@ -238,13 +238,13 @@ const AGENT_CHART_WIDTH = isAndroid ? 1 : 0.92;
 const ACTIVITY_LINE_CHARACTERS = 400;
 
 function activityLine(text: string): string {
-  const characters = Array.from(
-    text
-      .slice(0, ACTIVITY_LINE_CHARACTERS * 4)
-      .replace(/\s+/gu, " ")
-      .trim(),
-  );
-  const cut = characters.length > ACTIVITY_LINE_CHARACTERS || text.length > ACTIVITY_LINE_CHARACTERS * 4;
+  const plain = markdownInlinePlainText(text)
+    .replace(/`([^`]*)`/gu, "$1")
+    .replace(/[*_~]+/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  const characters = Array.from(plain.slice(0, ACTIVITY_LINE_CHARACTERS * 4));
+  const cut = characters.length > ACTIVITY_LINE_CHARACTERS || plain.length > ACTIVITY_LINE_CHARACTERS * 4;
   if (!cut) return characters.join("");
   const kept = characters.slice(0, ACTIVITY_LINE_CHARACTERS);
   if (/^[\uD800-\uDBFF]$/u.test(kept.at(-1) ?? "")) kept.pop();

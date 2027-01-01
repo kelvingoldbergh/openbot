@@ -1544,7 +1544,7 @@ export function ChatView({
                 <ChatMessageList
                   bubbleSurface={chatBackground}
                   swipeGesture={target.kind === "agent" ? swipeForwardGesture : undefined}
-                  pullGesture={endPull.gesture}
+                  pullGesture={onPullPastEnd !== null ? endPull.gesture : undefined}
                   pullShift={endPull.shift}
                   setTouchedPress={endPull.setTouchedPress}
                   agents={serverAgents}

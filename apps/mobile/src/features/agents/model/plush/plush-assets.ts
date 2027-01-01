@@ -72,18 +72,22 @@ async function decode(module: number): Promise<SkImage> {
 function resized(image: SkImage, width: number, height: number): SkImage {
   const surface = Skia.Surface.Make(width, height);
   if (!surface) throw new Error("The plush surface is unavailable.");
-  surface
-    .getCanvas()
-    .drawImageRectOptions(
-      image,
-      Skia.XYWHRect(0, 0, image.width(), image.height()),
-      Skia.XYWHRect(0, 0, width, height),
-      FilterMode.Linear,
-      MipmapMode.Linear,
-      Skia.Paint(),
-    );
-  surface.flush();
-  return surface.makeImageSnapshot();
+  try {
+    surface
+      .getCanvas()
+      .drawImageRectOptions(
+        image,
+        Skia.XYWHRect(0, 0, image.width(), image.height()),
+        Skia.XYWHRect(0, 0, width, height),
+        FilterMode.Linear,
+        MipmapMode.Linear,
+        Skia.Paint(),
+      );
+    surface.flush();
+    return surface.makeImageSnapshot();
+  } finally {
+    surface.dispose();
+  }
 }
 
 function tintedGrey(grey: SkImage, hex: string, avatarBody = false): SkImage {
@@ -96,20 +100,29 @@ function tintedGrey(grey: SkImage, hex: string, avatarBody = false): SkImage {
     256 * 4,
   );
   const surface = Skia.Surface.Make(width, height);
-  if (!rampImage || !surface) throw new Error("The plush tint is unavailable.");
-  const paint = Skia.Paint();
-  paint.setShader(
-    tint().makeShaderWithChildren(
-      [avatarBody ? BODY_EDGE_ALPHA / 255 : 0],
-      [
-        grey.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
-        rampImage.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
-      ],
-    ),
-  );
-  surface.getCanvas().drawRect(Skia.XYWHRect(0, 0, width, height), paint);
-  surface.flush();
-  return surface.makeImageSnapshot();
+  if (!rampImage || !surface) {
+    rampImage?.dispose();
+    surface?.dispose();
+    throw new Error("The plush tint is unavailable.");
+  }
+  try {
+    const paint = Skia.Paint();
+    paint.setShader(
+      tint().makeShaderWithChildren(
+        [avatarBody ? BODY_EDGE_ALPHA / 255 : 0],
+        [
+          grey.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
+          rampImage.makeShaderOptions(TileMode.Clamp, TileMode.Clamp, FilterMode.Nearest, MipmapMode.None),
+        ],
+      ),
+    );
+    surface.getCanvas().drawRect(Skia.XYWHRect(0, 0, width, height), paint);
+    surface.flush();
+    return surface.makeImageSnapshot();
+  } finally {
+    rampImage.dispose();
+    surface.dispose();
+  }
 }
 
 function remember<T>(cache: Map<string, T>, key: string, value: T, limit: number): T {
@@ -251,18 +264,28 @@ export function loadFurBody(shape: ShapeId, color: string, pixels: number): Prom
     const height = box.height * scale;
     const surface = Skia.Surface.Make(pixels, pixels);
     if (!surface) throw new Error("The plush surface is unavailable.");
-    surface
-      .getCanvas()
-      .drawImageRectOptions(
-        grey,
-        Skia.XYWHRect(box.x * greyWidth, box.y * greyHeight, box.width * greyWidth, box.height * greyHeight),
-        Skia.XYWHRect((pixels - width) / 2, (pixels - height) / 2, width, height),
-        FilterMode.Linear,
-        MipmapMode.Linear,
-        Skia.Paint(),
-      );
-    surface.flush();
-    return tintedGrey(surface.makeImageSnapshot(), color);
+    let snapshot: SkImage;
+    try {
+      surface
+        .getCanvas()
+        .drawImageRectOptions(
+          grey,
+          Skia.XYWHRect(box.x * greyWidth, box.y * greyHeight, box.width * greyWidth, box.height * greyHeight),
+          Skia.XYWHRect((pixels - width) / 2, (pixels - height) / 2, width, height),
+          FilterMode.Linear,
+          MipmapMode.Linear,
+          Skia.Paint(),
+        );
+      surface.flush();
+      snapshot = surface.makeImageSnapshot();
+    } finally {
+      surface.dispose();
+    }
+    try {
+      return tintedGrey(snapshot, color);
+    } finally {
+      snapshot.dispose();
+    }
   });
   loading.catch(() => furBodies.delete(key));
   return remember(furBodies, key, loading, MAX_ART);

@@ -130,6 +130,18 @@ export const ChatHeader = memo(function ChatHeader({
         serverId={target.serverId}
         disconnected={disconnected}
       />
+    ) : isAndroid ? (
+      <View style={{ transform: [{ translateY: 3 }] }}>
+        <BloubAvatar
+          agentId={target.id}
+          serverId={target.serverId}
+          hue={target.avatarHue}
+          color={target.avatarColor}
+          seed={target.avatarSeed}
+          size={headerAvatarSize}
+          animateIdle={false}
+        />
+      </View>
     ) : (
       <BloubAvatar
         agentId={target.id}
@@ -306,7 +318,7 @@ export const ChatHeader = memo(function ChatHeader({
                 ? t("mobile.chat.threads.menuAttention", { name: target.name, count: threadMenu.attention })
                 : t("mobile.chat.threads.menu", { name: target.name })
             }
-            className={`min-w-0 flex-row items-center gap-2 pr-4 ${isAndroid ? "pl-1.5" : "pl-2.5"}`}
+            className={`min-w-0 flex-row items-center gap-2 pr-4 ${isAndroid ? "pl-2" : "pl-2.5"}`}
             style={{ height: pillHeight, maxWidth: titleMaxWidth }}
           >
             {identity}
@@ -314,7 +326,7 @@ export const ChatHeader = memo(function ChatHeader({
         </MenuView>
       ) : (
         <Pressable
-          className={`min-w-0 shrink flex-row items-center gap-2 self-stretch pr-4 ${isAndroid ? "pl-1.5" : "pl-2.5"}`}
+          className={`min-w-0 shrink flex-row items-center gap-2 self-stretch pr-4 ${isAndroid ? "pl-2" : "pl-2.5"}`}
           accessibilityRole="button"
           accessibilityLabel={t("mobile.chat.header.info", { name: target.name })}
           hitSlop={8}

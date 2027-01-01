@@ -262,16 +262,30 @@ export function MenuView({
 }: MenuComponentProps & { ref?: Ref<MenuComponentRef> }) {
   const anchor = useRef<ViewInstance>(null);
   const menu = useRef<MenuComponentRef>(null);
+  const { height } = useWindowDimensions();
+  const safeArea = useSafeAreaInsets();
   const [mounted, setMounted] = useState(false);
+  const [initialRoom, setInitialRoom] = useState<{ placement: "top" | "bottom"; height: number } | null>(null);
   const pendingOpen = useRef(false);
   const open = useCallback(() => {
     if (menu.current) {
       menu.current.show();
       return;
     }
+    const view = anchor.current;
+    if (view) {
+      view.measureInWindow((_x, y, _width, buttonHeight) => {
+        const above = y - safeArea.top - 12;
+        const below = height - y - buttonHeight - safeArea.bottom - 12;
+        setInitialRoom(above > below ? { placement: "top", height: above } : { placement: "bottom", height: below });
+        pendingOpen.current = true;
+        setMounted(true);
+      });
+      return;
+    }
     pendingOpen.current = true;
     setMounted(true);
-  }, []);
+  }, [height, safeArea.top, safeArea.bottom]);
   useImperativeHandle(ref, () => ({ show: open }), [open]);
   const takePendingOpen = useCallback(() => {
     const pending = pendingOpen.current;
@@ -299,6 +313,7 @@ export function MenuView({
             onPressAction={onPressAction}
             onOpenMenu={onOpenMenu}
             onCloseMenu={onCloseMenu}
+            initialRoom={initialRoom}
             takePendingOpen={takePendingOpen}
           />
         ) : null}
@@ -313,6 +328,7 @@ type OpenedMenuProps = Pick<
 > & {
   ref: Ref<MenuComponentRef>;
   anchor: RefObject<ViewInstance | null>;
+  initialRoom: { placement: "top" | "bottom"; height: number } | null;
   takePendingOpen: () => boolean;
 };
 
@@ -324,6 +340,7 @@ function OpenedMenu({
   onPressAction,
   onOpenMenu,
   onCloseMenu,
+  initialRoom,
   takePendingOpen,
 }: OpenedMenuProps) {
   const tokens = useCSSVariable([
@@ -344,7 +361,8 @@ function OpenedMenu({
   const safeArea = useSafeAreaInsets();
   const trigger = useRef<MenuTriggerRef>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [room, setRoom] = useState<{ placement: "top" | "bottom"; height: number } | null>(null);
+  const [room, setRoom] = useState<{ placement: "top" | "bottom"; height: number } | null>(initialRoom);
+  const usedInitialRoom = useRef(false);
   const openRef = useRef(false);
 
   const onOpenChange = useCallback(
@@ -359,6 +377,11 @@ function OpenedMenu({
   );
 
   const open = useCallback(() => {
+    if (initialRoom && !usedInitialRoom.current) {
+      usedInitialRoom.current = true;
+      trigger.current?.open();
+      return;
+    }
     const view = anchor.current;
     if (!view) {
       trigger.current?.open();
@@ -370,7 +393,7 @@ function OpenedMenu({
       setRoom(above > below ? { placement: "top", height: above } : { placement: "bottom", height: below });
       trigger.current?.open();
     });
-  }, [anchor, height, safeArea.top, safeArea.bottom]);
+  }, [anchor, height, initialRoom, safeArea.top, safeArea.bottom]);
   useImperativeHandle(ref, () => ({ show: open }), [open]);
 
   useEffect(() => {

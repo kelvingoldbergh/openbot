@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "re
 import { StyleSheet, View } from "react-native";
 import { isAndroid } from "@/shared/lib/platform";
 
-const SETTLE_FRAMES = isAndroid ? 2 : 6;
+const SETTLE_FRAMES = isAndroid ? 1 : 6;
 
 interface Stage {
   key: string;

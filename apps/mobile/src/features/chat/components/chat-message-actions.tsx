@@ -192,7 +192,8 @@ export function ChatMessageActionsButton({ align, onOpen }: { align: "start" | "
       accessibilityRole="button"
       accessibilityLabel={t("mobile.chat.message.actions")}
       onPress={onOpen}
-      className={`size-10 items-center justify-center rounded-full ${align === "end" ? "self-end" : "self-start"}`}
+      hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
+      className={`h-7 w-9 -mt-1 items-center justify-center rounded-full ${align === "end" ? "self-end" : "self-start"}`}
       style={({ pressed }) => (pressed ? { opacity: 0.5 } : undefined)}
     >
       <Ellipsis size={18} color={String(muted)} />

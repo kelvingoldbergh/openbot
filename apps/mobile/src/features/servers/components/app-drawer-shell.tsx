@@ -132,6 +132,12 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerSettled, setDrawerSettled] = useState(false);
   const [drawerPhase, setDrawerPhase] = useState<DrawerPhase>("closed");
+  const [drawerMountedOnce, setDrawerMountedOnce] = useState(!isAndroid);
+  const drawerActive = drawerOpen || drawerPhase !== "closed";
+  if (drawerActive && !drawerMountedOnce) setDrawerMountedOnce(true);
+  const lastSelectedPage = useRef<string | null>(selectedPage);
+  if (drawerActive) lastSelectedPage.current = selectedPage;
+  const shownSelectedPage = drawerActive ? selectedPage : lastSelectedPage.current;
   const drawerShownOnUI = useSharedValue(false);
   const drawerProgress = useSharedValue(0);
   const dragStart = useSharedValue(0);
@@ -698,27 +704,29 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
               renderToHardwareTextureAndroid={isAndroid && drawerPhase === "moving"}
             >
               <DrawerPullContext.Provider value={drawerPull}>
-                <ServerDrawerContent
-                  activeServerId={switchedFrom ?? activeServerId}
-                  selectedPage={selectedPage}
-                  muted={muted}
-                  open={drawerSettled}
-                  servers={servers}
-                  session={session}
-                  bottomInset={insets.bottom}
-                  sideInset={drawerSideInset}
-                  endReach={width - drawerWidth}
-                  topInset={insets.top}
-                  onNavigate={navigateAfterClosing}
-                  onServerUnavailable={closeServerPage}
-                  onLeave={leaveServer}
-                  onRemove={removeServer}
-                  onDelete={deleteLocalServer}
-                  onSetHidden={setServerHidden}
-                  localServerKind={localServerKind}
-                  onReorder={reorderServers}
-                  onSelectServer={selectServerAndClose}
-                />
+                {drawerMountedOnce ? (
+                  <ServerDrawerContent
+                    activeServerId={switchedFrom ?? activeServerId}
+                    selectedPage={shownSelectedPage}
+                    muted={muted}
+                    open={drawerSettled}
+                    servers={servers}
+                    session={session}
+                    bottomInset={insets.bottom}
+                    sideInset={drawerSideInset}
+                    endReach={width - drawerWidth}
+                    topInset={insets.top}
+                    onNavigate={navigateAfterClosing}
+                    onServerUnavailable={closeServerPage}
+                    onLeave={leaveServer}
+                    onRemove={removeServer}
+                    onDelete={deleteLocalServer}
+                    onSetHidden={setServerHidden}
+                    localServerKind={localServerKind}
+                    onReorder={reorderServers}
+                    onSelectServer={selectServerAndClose}
+                  />
+                ) : null}
               </DrawerPullContext.Provider>
             </Animated.View>
 

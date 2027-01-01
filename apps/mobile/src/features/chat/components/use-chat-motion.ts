@@ -38,7 +38,7 @@ function rowsMeasured(state: ListState, first: number, last: number): boolean {
 
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
-const SCROLL_END_MARGIN = 16;
+const SCROLL_END_MARGIN = isAndroid ? 56 : 16;
 const SEND_SETTLE_FALLBACK_MS = 1000;
 const ARRIVAL_MEASURE_FRAMES = 30;
 const ARRIVAL_SETTLED_FRAMES = 2;

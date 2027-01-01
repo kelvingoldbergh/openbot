@@ -27,6 +27,7 @@ import { sameAgentsApartFromMessage } from "@/features/workspace/model/directory
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { questionPromptMessageId } from "@/features/workspace/model/thread-waits";
 import { useText } from "@/shared/lib/text";
+import { isAndroid } from "@/shared/lib/platform";
 import { ChannelStoppedTaskCards } from "../components/channel-stopped-task-cards";
 import { useChannelTaskCommand } from "../components/use-channel-task-command";
 import { useChannelThreadActions } from "../components/use-channel-thread-actions";
@@ -489,7 +490,8 @@ function ChannelChat({
     }),
     [channelId, parentId, serverId, name, members, channel?.icon, channel?.imageUrl],
   );
-  const pullOn = useChatPullPreference((state) => state.enabled);
+  const pullPref = useChatPullPreference((state) => state.enabled);
+  const pullOn = !isAndroid && pullPref;
   const openInfo = useCallback(
     () => router.push({ pathname: "/channel-info/[channelId]", params: { channelId: parentId, serverId } }),
     [parentId, serverId],

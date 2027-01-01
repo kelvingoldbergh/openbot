@@ -5,7 +5,7 @@ import { Dimensions, StyleSheet, useColorScheme, View, type ViewInstance } from 
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
 import { BLUR_LAYER_END_RATIOS, type BlurLayerCount, layerIntensity } from "@/shared/components/progressive-sheet-blur";
-import { isIOS } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 
 export const DRAWER_EDGE_OVERLAP = 16;
 const BLUR_LAYER_COUNT: BlurLayerCount = 2;
@@ -88,21 +88,47 @@ export const DrawerEdgeBlur = memo(function DrawerEdgeBlur({
           ))
         : null}
       {!isIOS || solid || colorScheme === "dark" ? (
-        <MaskedView style={StyleSheet.absoluteFill} maskElement={fadeMask(`drawer-tint-${id}`, 1)}>
-          {ANDROID_BLUR ? (
-            <BlurView
-              blurTarget={target}
-              blurMethod="dimezisBlurViewSdk31Plus"
-              intensity={40}
-              tint={colorScheme === "dark" ? "dark" : "light"}
-              style={StyleSheet.absoluteFill}
+        isAndroid && !ANDROID_BLUR ? (
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Svg height="100%" width="100%">
+              <Defs>
+                <LinearGradient
+                  id={`drawer-tint-${id}`}
+                  x1="0%"
+                  x2="0%"
+                  y1={edge === "top" ? "0%" : "100%"}
+                  y2={edge === "top" ? "100%" : "0%"}
+                >
+                  {FADE_STOPS.map(({ progress, opacity }) => (
+                    <Stop
+                      key={progress}
+                      offset={hold + progress * (1 - hold)}
+                      stopColor={colorScheme === "dark" ? "#0b0b0c" : "#ffffff"}
+                      stopOpacity={solid ? opacity : opacity * TINT_OPACITY}
+                    />
+                  ))}
+                </LinearGradient>
+              </Defs>
+              <Rect width="100%" height="100%" fill={`url(#drawer-tint-${id})`} />
+            </Svg>
+          </View>
+        ) : (
+          <MaskedView style={StyleSheet.absoluteFill} maskElement={fadeMask(`drawer-tint-${id}`, 1)}>
+            {ANDROID_BLUR ? (
+              <BlurView
+                blurTarget={target}
+                blurMethod="dimezisBlurViewSdk31Plus"
+                intensity={40}
+                tint={colorScheme === "dark" ? "dark" : "light"}
+                style={StyleSheet.absoluteFill}
+              />
+            ) : null}
+            <View
+              className={surface === "sheet" ? "flex-1 bg-sheet" : "flex-1 bg-sidebar"}
+              style={{ opacity: solid ? 1 : TINT_OPACITY }}
             />
-          ) : null}
-          <View
-            className={surface === "sheet" ? "flex-1 bg-sheet" : "flex-1 bg-sidebar"}
-            style={{ opacity: solid ? 1 : TINT_OPACITY }}
-          />
-        </MaskedView>
+          </MaskedView>
+        )
       ) : null}
     </View>
   );

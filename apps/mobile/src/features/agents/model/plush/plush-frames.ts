@@ -8,6 +8,7 @@ import {
 } from "@norbert_bodziony/bloub";
 import { bloubAvatarProfile } from "@openbot/brand/bloub-avatar";
 import type { AvatarMood } from "@openbot/brand/bloub-avatar-motion";
+import { isAndroid } from "@/shared/lib/platform";
 import {
   ballBox,
   type DecorTrack,
@@ -220,7 +221,13 @@ export function plushLoopEntry(end: FrameSource | undefined, to: PlushGeometry):
 
 type Ready = (sequence: PlushSequence) => void;
 
+const ANDROID_BATCH_MS = 10;
+
 function scheduleIdle(callback: () => void) {
+  if (isAndroid) {
+    const id = setTimeout(callback, 0);
+    return () => clearTimeout(id);
+  }
   const id = requestIdleCallback(callback);
   return () => cancelIdleCallback(id);
 }
@@ -229,7 +236,9 @@ function prepareFrames(source: Generator<[PlushFrame, FrameSource]>, onReady: Re
   const sequence: PlushSequence = { frames: [], sources: [] };
   let cancel = () => {};
   function batch() {
-    for (let count = 0; count < 6; count += 1) {
+    const deadline = isAndroid ? Date.now() + ANDROID_BATCH_MS : 0;
+    let count = 0;
+    while (isAndroid ? count === 0 || Date.now() < deadline : count < 6) {
       const next = source.next();
       if (next.done) {
         onReady(sequence);
@@ -237,6 +246,7 @@ function prepareFrames(source: Generator<[PlushFrame, FrameSource]>, onReady: Re
       }
       sequence.frames.push(next.value[0]);
       sequence.sources.push(next.value[1]);
+      count += 1;
     }
     cancel = scheduleIdle(batch);
   }

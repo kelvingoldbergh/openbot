@@ -166,10 +166,11 @@ function ShownScreenTracker({ onChange }: { onChange: (shown: ShownScreen) => vo
 }
 
 function AuthenticatedStack() {
-  const pushAnimation = useReducedMotion() || isAndroid ? "fade" : "slide_from_right";
+  const reducedMotion = useReducedMotion();
+  const pushAnimation = isAndroid ? "none" : reducedMotion ? "fade" : "slide_from_right";
   const splitShown = useSplitLayout() !== null;
   const switchLeavesPage = useServerSwitchLeavesPage();
-  const columnAnimation = switchLeavesPage ? "none" : splitShown ? "fade" : pushAnimation;
+  const columnAnimation = switchLeavesPage ? "none" : splitShown ? (isAndroid ? "none" : "fade") : pushAnimation;
   const { t } = useText();
   const background = useThemeColor("background");
   const sheetBackground = String(useCSSVariable("--openbot-bg-sheet") ?? background);
@@ -203,11 +204,11 @@ function AuthenticatedStack() {
     scrollEdgeEffects: { top: "hidden", bottom: "soft" },
     title: t("mobile.app.route.routine"),
   } as const;
-  const formSheet = (sheetAllowedDetents: number[]) =>
-    isAndroid
+  const formSheet = (sheetAllowedDetents: number[], { compact = false }: { compact?: boolean } = {}) =>
+    isAndroid && !compact
       ? ({
           presentation: "card",
-          animation: "fade",
+          animation: "none",
           headerShown: false,
           contentStyle: { backgroundColor: sheetBackground },
         } as const)
@@ -218,6 +219,7 @@ function AuthenticatedStack() {
           presentation: "formSheet",
           sheetAllowedDetents,
           sheetGrabberVisible: true,
+          ...(isAndroid ? { sheetCornerRadius: 28 } : null),
         } as const);
   const { closeDrawer, openDrawer, nativeBackEnabled } = useAppDrawer();
   const drawerLabel = t("mobile.agent.home.openServers");
@@ -521,7 +523,10 @@ function AuthenticatedStack() {
           ...(isAndroid && { sheetCornerRadius: 28 }),
         })}
       >
-        <Stack.Screen name="connected" options={{ animation: "fade", gestureEnabled: false, title: "" }} />
+        <Stack.Screen
+          name="connected"
+          options={{ animation: isAndroid ? "none" : "fade", ...(isAndroid ? { freezeOnBlur: true } : null), gestureEnabled: false, title: "" }}
+        />
         <Stack.Screen
           name="rate-app"
           options={{
@@ -569,7 +574,7 @@ function AuthenticatedStack() {
         />
         <Stack.Screen
           name="browser-tabs/[agentId]"
-          options={{ ...formSheet([browserLandscape ? 0.7 : 0.6]), orientation: browserOrientation }}
+          options={{ ...formSheet([browserLandscape ? 0.7 : 0.6], { compact: true }), orientation: browserOrientation }}
         />
         <Stack.Screen
           name="remote-desktop/[serverId]"
@@ -581,7 +586,7 @@ function AuthenticatedStack() {
             ...nativeBarOptions,
           }}
         />
-        <Stack.Screen name="remote-desktop-stats" options={formSheet([0.6])} />
+        <Stack.Screen name="remote-desktop-stats" options={formSheet([0.6], { compact: true })} />
         <Stack.Screen name="remote-desktop-help" options={formSheet([0.85])} />
         <Stack.Screen
           name="browser-help"
@@ -591,8 +596,8 @@ function AuthenticatedStack() {
         <Stack.Screen name="channel-thread/[threadId]" options={chatPage} />
         <Stack.Screen name="channel-threads" options={largeTitlePage} />
         <Stack.Screen name="channel-info/[channelId]" options={formSheet([0.85])} />
-        <Stack.Screen name="context-usage/[agentId]" options={formSheet([0.6, 0.85])} />
-        <Stack.Screen name="channel-actions/[channelId]" options={formSheet([0.6])} />
+        <Stack.Screen name="context-usage/[agentId]" options={formSheet([0.6, 0.85], { compact: true })} />
+        <Stack.Screen name="channel-actions/[channelId]" options={formSheet([0.6], { compact: true })} />
         <Stack.Screen name="add-channel" options={formSheet([0.85])} />
         <Stack.Screen name="add-agent" options={formSheet([0.85])} />
         <Stack.Screen name="agent-info/[agentId]" options={formSheet([0.85])} />
@@ -610,11 +615,11 @@ function AuthenticatedStack() {
             sheetInitialDetentIndex: "last",
           }}
         />
-        <Stack.Screen name="section-form" listeners={refocusNameField} options={formSheet([0.85])} />
-        <Stack.Screen name="library-folders" listeners={refocusNameField} options={formSheet([0.85])} />
-        <Stack.Screen name="thread-model" options={formSheet([0.85])} />
-        <Stack.Screen name="thread-rename" listeners={refocusNameField} options={formSheet([0.85])} />
-        <Stack.Screen name="channel-thread-rename" listeners={refocusNameField} options={formSheet([0.85])} />
+        <Stack.Screen name="section-form" listeners={refocusNameField} options={formSheet(isAndroid ? [0.55, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="library-folders" listeners={refocusNameField} options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="thread-model" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="thread-rename" listeners={refocusNameField} options={formSheet(isAndroid ? [0.5, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="channel-thread-rename" listeners={refocusNameField} options={formSheet(isAndroid ? [0.5, 0.85] : [0.85], { compact: true })} />
         <Stack.Screen
           name="new-task"
           options={{
@@ -625,19 +630,19 @@ function AuthenticatedStack() {
         <Stack.Screen name="add-server" options={formSheet([0.85])} />
         <Stack.Screen name="install-mcp-server" options={formSheet([0.85])} />
         <Stack.Screen name="hosted-server" options={formSheet([0.85])} />
-        <Stack.Screen name="hidden-chats" options={formSheet([0.85])} />
-        <Stack.Screen name="deleted-chats" options={formSheet([0.85])} />
+        <Stack.Screen name="hidden-chats" options={formSheet(isAndroid ? [0.65, 0.9] : [0.85], { compact: true })} />
+        <Stack.Screen name="deleted-chats" options={formSheet(isAndroid ? [0.65, 0.9] : [0.85], { compact: true })} />
         <Stack.Screen name="server-settings" options={formSheet([0.85])} />
         <Stack.Screen name="server-routines/index" options={largeTitlePage} />
-        <Stack.Screen name="schedule-filter" options={formSheet([0.85])} />
-        <Stack.Screen name="schedule-month" options={formSheet([isAndroid ? 0.5 : 0.45])} />
+        <Stack.Screen name="schedule-filter" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="schedule-month" options={formSheet([isAndroid ? 0.5 : 0.45], { compact: true })} />
         <Stack.Screen name="server-routines/agent-routine" options={routinePage} />
         <Stack.Screen name="server-routines/channel-routine" options={routinePage} />
         <Stack.Screen name="server-tasks" options={largeTitlePage} />
         <Stack.Screen name="server-email/index" options={largeTitlePage} />
         <Stack.Screen name="server-email/thread" options={largeTitlePage} />
         <Stack.Screen name="server-email/link" options={largeTitlePage} />
-        <Stack.Screen name="email-mailboxes" options={formSheet([0.85])} />
+        <Stack.Screen name="email-mailboxes" options={formSheet(isAndroid ? [0.55, 0.85] : [0.85], { compact: true })} />
         <Stack.Screen name="email-compose" options={formSheet([0.85])} />
         <Stack.Screen name="server-workflows/index" options={largeTitlePage} />
         <Stack.Screen name="server-workflows/workflow" options={largeTitlePage} />
@@ -660,21 +665,21 @@ function AuthenticatedStack() {
         <Stack.Screen name="server-library" options={largeTitlePage} />
         <Stack.Screen name="server-dashboard" options={largeTitlePage} />
         <Stack.Screen name="dashboard-publish" options={formSheet([0.85])} />
-        <Stack.Screen name="dashboard-icon" options={formSheet([0.6])} />
+        <Stack.Screen name="dashboard-icon" options={formSheet([0.6], { compact: true })} />
         <Stack.Screen name="server-marketplace/index" options={largeTitlePage} />
         <Stack.Screen name="server-marketplace/apps" options={largeTitlePage} />
         <Stack.Screen name="server-marketplace/category" options={largeTitlePage} />
         <Stack.Screen name="share" options={formSheet([0.85])} />
         <Stack.Screen name="plan-limits" options={formSheet([0.85])} />
-        <Stack.Screen name="message-actions" options={formSheet([0.6])} />
-        <Stack.Screen name="pinned-messages" options={formSheet([0.6, 0.85])} />
-        <Stack.Screen name="queued-messages" options={formSheet([0.85])} />
-        <Stack.Screen name="channel-waits" options={formSheet([0.85])} />
-        <Stack.Screen name="vault-request" options={formSheet([0.85])} />
-        <Stack.Screen name="extension-sign-in" options={formSheet([0.85])} />
+        <Stack.Screen name="message-actions" options={formSheet(isAndroid ? [0.65, 0.92] : [0.6], { compact: true })} />
+        <Stack.Screen name="pinned-messages" options={formSheet(isAndroid ? [0.55, 0.85] : [0.6, 0.85], { compact: true })} />
+        <Stack.Screen name="queued-messages" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="channel-waits" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="vault-request" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
+        <Stack.Screen name="extension-sign-in" options={formSheet(isAndroid ? [0.55, 0.85] : [0.85], { compact: true })} />
         <Stack.Screen name="turn-thinking" options={formSheet([0.85])} />
         <Stack.Screen name="subagent" options={formSheet([0.85])} />
-        <Stack.Screen name="memory-changes" options={formSheet([0.85])} />
+        <Stack.Screen name="memory-changes" options={formSheet(isAndroid ? [0.6, 0.85] : [0.85], { compact: true })} />
         <Stack.Screen name="settings" options={formSheet([0.85])} />
       </Stack>
     </>

@@ -33,6 +33,7 @@ import { shownPromptSuggestion } from "@/features/workspace/model/prompt-suggest
 import { showsOnline } from "@/features/workspace/model/server-status";
 import { hostAwaitsQuestion, questionPromptMessageId } from "@/features/workspace/model/thread-waits";
 import { currentText, useText } from "@/shared/lib/text";
+import { isAndroid } from "@/shared/lib/platform";
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   chatRowIndex,
@@ -665,7 +666,8 @@ export function MobileChatView({
       return threadsShown ? () => router.push({ pathname: "/server-tasks", params }) : null;
     return browserShown ? () => router.push({ pathname: "/browser/[agentId]", params }) : null;
   }, [swipeAction, sideQuestionShown, threadsShown, browserShown, agent.id, agent.serverId]);
-  const pullOn = useChatPullPreference((state) => state.enabled);
+  const pullPref = useChatPullPreference((state) => state.enabled);
+  const pullOn = !isAndroid && pullPref;
   const openInfo = useCallback(
     () => router.push({ pathname: "/agent-info/[agentId]", params: { agentId: agent.id, serverId: agent.serverId } }),
     [agent.id, agent.serverId],

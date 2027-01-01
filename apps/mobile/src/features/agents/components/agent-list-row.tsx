@@ -138,6 +138,12 @@ const AgentRowBody = memo(function AgentRowBody({
     ? t("mobile.agent.list.openWithTitle", { name: agent.name, title: agent.title.trim() })
     : t("mobile.agent.list.open", { name: agent.name });
 
+  const handlePressIn = useCallback(() => {
+    if (opensMainChat) {
+      agentChatPreview.onPressIn?.();
+      prefetchChat();
+    }
+  }, [agentChatPreview.onPressIn, opensMainChat, prefetchChat]);
   const handleOpen = useCallback(() => {
     agentChatPreview.onPress?.();
     prefetchChat();
@@ -161,7 +167,7 @@ const AgentRowBody = memo(function AgentRowBody({
         if (event.nativeEvent.actionName === "pin") onPin();
       }}
       className="w-full"
-      onPressIn={opensMainChat ? agentChatPreview.onPressIn : undefined}
+      onPressIn={handlePressIn}
       onOpen={handleOpen}
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}

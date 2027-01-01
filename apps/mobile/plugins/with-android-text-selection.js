@@ -2,9 +2,14 @@ const { withMainActivity } = require("expo/config-plugins");
 const { mergeContents } = require("@expo/config-plugins/build/utils/generateCode");
 
 const imports = `import android.graphics.Rect
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import com.facebook.react.bridge.Arguments
@@ -12,33 +17,77 @@ import com.facebook.react.modules.core.DeviceEventManagerModule`;
 
 const selectionMembers = `  private var openbotSelectionMessageId: String? = null
   private var openbotSelectionText: String? = null
+  private var openbotSelectionHandler: Handler? = null
+  private var openbotSelectionPoller: Runnable? = null
+  private var openbotActiveFloatingMode: ActionMode? = null
+  private var openbotLastContentView: View? = null
 
   override fun onWindowStartingActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? {
-    if (callback is ActionMode.Callback2 && type == ActionMode.TYPE_FLOATING) {
-      val wrapped = object : ActionMode.Callback2() {
-        override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
-          val created = callback.onCreateActionMode(mode, menu)
-          if (created) emitOpenBotTextSelection(window?.decorView?.findFocus())
-          return created
+    if (callback != null && type == ActionMode.TYPE_FLOATING) {
+      Log.i("OpenBotSelection", "onWindowStartingActionMode type=$type cb=\${callback.javaClass.name}")
+      val wrapped = if (callback is ActionMode.Callback2) {
+        object : ActionMode.Callback2() {
+          override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+            val created = callback.onCreateActionMode(mode, menu)
+            if (created) {
+              openbotActiveFloatingMode = mode
+              emitOpenBotTextSelection(openbotLastContentView, "create2")
+              startOpenBotSelectionPoller()
+            }
+            return created
+          }
+
+          override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+            val prepared = callback.onPrepareActionMode(mode, menu)
+            emitOpenBotTextSelection(openbotLastContentView, "prepare2")
+            return prepared
+          }
+
+          override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean =
+            callback.onActionItemClicked(mode, item)
+
+          override fun onDestroyActionMode(mode: ActionMode?) {
+            stopOpenBotSelectionPoller()
+            openbotActiveFloatingMode = null
+            openbotLastContentView = null
+            callback.onDestroyActionMode(mode)
+            clearOpenBotTextSelection()
+          }
+
+          override fun onGetContentRect(mode: ActionMode?, view: View?, outRect: Rect?) {
+            if (view != null) openbotLastContentView = view
+            callback.onGetContentRect(mode, view, outRect)
+            emitOpenBotTextSelection(view, "rect2")
+          }
         }
+      } else {
+        object : ActionMode.Callback {
+          override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+            val created = callback.onCreateActionMode(mode, menu)
+            if (created) {
+              openbotActiveFloatingMode = mode
+              emitOpenBotTextSelection(openbotLastContentView, "create")
+              startOpenBotSelectionPoller()
+            }
+            return created
+          }
 
-        override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
-          val prepared = callback.onPrepareActionMode(mode, menu)
-          emitOpenBotTextSelection(window?.decorView?.findFocus())
-          return prepared
-        }
+          override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+            val prepared = callback.onPrepareActionMode(mode, menu)
+            emitOpenBotTextSelection(openbotLastContentView, "prepare")
+            return prepared
+          }
 
-        override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean =
-          callback.onActionItemClicked(mode, item)
+          override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean =
+            callback.onActionItemClicked(mode, item)
 
-        override fun onDestroyActionMode(mode: ActionMode?) {
-          callback.onDestroyActionMode(mode)
-          clearOpenBotTextSelection()
-        }
-
-        override fun onGetContentRect(mode: ActionMode?, view: android.view.View?, outRect: Rect?) {
-          callback.onGetContentRect(mode, view, outRect)
-          emitOpenBotTextSelection(view)
+          override fun onDestroyActionMode(mode: ActionMode?) {
+            stopOpenBotSelectionPoller()
+            openbotActiveFloatingMode = null
+            openbotLastContentView = null
+            callback.onDestroyActionMode(mode)
+            clearOpenBotTextSelection()
+          }
         }
       }
       return super.onWindowStartingActionMode(wrapped, type)
@@ -46,9 +95,57 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     return super.onWindowStartingActionMode(callback, type)
   }
 
-  private fun findOpenBotMessageId(start: android.view.View?): String? {
+  override fun onActionModeStarted(mode: ActionMode?) {
+    super.onActionModeStarted(mode)
+    if (mode?.type == ActionMode.TYPE_FLOATING) {
+      openbotActiveFloatingMode = mode
+      emitOpenBotTextSelection(openbotLastContentView, "started")
+      startOpenBotSelectionPoller()
+    }
+  }
+
+  override fun onActionModeFinished(mode: ActionMode?) {
+    super.onActionModeFinished(mode)
+    if (mode === openbotActiveFloatingMode) {
+      stopOpenBotSelectionPoller()
+      openbotActiveFloatingMode = null
+      openbotLastContentView = null
+      clearOpenBotTextSelection()
+    }
+  }
+
+  override fun onPause() {
+    stopOpenBotSelectionPoller()
+    super.onPause()
+  }
+
+  override fun onDestroy() {
+    stopOpenBotSelectionPoller()
+    super.onDestroy()
+  }
+
+  private fun startOpenBotSelectionPoller() {
+    stopOpenBotSelectionPoller()
+    val handler = openbotSelectionHandler ?: Handler(Looper.getMainLooper()).also { openbotSelectionHandler = it }
+    val runnable = object : Runnable {
+      override fun run() {
+        if (openbotActiveFloatingMode == null) return
+        emitOpenBotTextSelection(openbotLastContentView, "poll")
+        handler.postDelayed(this, 120L)
+      }
+    }
+    openbotSelectionPoller = runnable
+    handler.postDelayed(runnable, 120L)
+  }
+
+  private fun stopOpenBotSelectionPoller() {
+    openbotSelectionPoller?.let { openbotSelectionHandler?.removeCallbacks(it) }
+    openbotSelectionPoller = null
+  }
+
+  private fun findOpenBotMessageId(start: View?): String? {
     var current: Any? = start
-    while (current is android.view.View) {
+    while (current is View) {
       val tag = current.getTag(com.facebook.react.R.id.view_tag_native_id) as? String
       if (tag != null && tag.startsWith("openbot-msg:")) {
         return tag.substring("openbot-msg:".length)
@@ -58,11 +155,46 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     return null
   }
 
-  private fun emitOpenBotTextSelection(view: android.view.View?) {
+  private fun validSelectedTextView(view: View?): Pair<TextView, String>? {
+    val tv = view as? TextView ?: return null
+    if (tv is EditText) return null
+    val start = tv.selectionStart
+    val end = tv.selectionEnd
+    if (start < 0 || end < 0 || start == end) return null
+    val messageId = findOpenBotMessageId(tv) ?: return null
+    return Pair(tv, messageId)
+  }
+
+  private fun scanForSelectedTextView(root: View?): Pair<TextView, String>? {
+    if (root == null) return null
+    validSelectedTextView(root)?.let { return it }
+    if (root is ViewGroup) {
+      for (i in 0 until root.childCount) {
+        scanForSelectedTextView(root.getChildAt(i))?.let { return it }
+      }
+    }
+    return null
+  }
+
+  private fun emitOpenBotTextSelection(view: View?, source: String) {
     try {
-      val textView = view as? TextView ?: return
-      if (textView is EditText) return
-      val messageId = findOpenBotMessageId(textView) ?: return
+      val match =
+        validSelectedTextView(view)
+          ?: validSelectedTextView(window?.decorView?.findFocus())
+          ?: scanForSelectedTextView(window?.decorView)
+      if (match == null) {
+        if (source != "poll") {
+          var anyNativeId = false
+          var c: Any? = view ?: window?.decorView?.findFocus()
+          while (c is View) {
+            if (c.getTag(com.facebook.react.R.id.view_tag_native_id) != null) { anyNativeId = true; break }
+            c = c.parent
+          }
+          Log.i("OpenBotSelection", "no-match src=$source view=\${view?.javaClass?.simpleName} focus=\${window?.decorView?.findFocus()?.javaClass?.simpleName} anyId=$anyNativeId")
+        }
+        return
+      }
+      val (textView, messageId) = match
       val raw = textView.text ?: return
       val start = textView.selectionStart
       val end = textView.selectionEnd
@@ -75,8 +207,10 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
       if (messageId == openbotSelectionMessageId && selected == openbotSelectionText) return
       openbotSelectionMessageId = messageId
       openbotSelectionText = selected
+      Log.i("OpenBotSelection", "emit src=$source msgFound=true len=\${selected.length} range=$lo..$hi")
       sendOpenBotSelectionEvent(messageId, selected, false)
-    } catch (_: Throwable) {
+    } catch (error: Throwable) {
+      Log.w("OpenBotSelection", "emit-error src=$source type=\${error.javaClass.simpleName}")
     }
   }
 
@@ -85,6 +219,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
       val messageId = openbotSelectionMessageId ?: return
       openbotSelectionMessageId = null
       openbotSelectionText = null
+      Log.i("OpenBotSelection", "clear msgFound=true")
       sendOpenBotSelectionEvent(messageId, "", true)
     } catch (_: Throwable) {
     }
@@ -92,7 +227,20 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
 
   private fun sendOpenBotSelectionEvent(messageId: String, text: String, ended: Boolean) {
     val reactApp = application as? com.facebook.react.ReactApplication ?: return
-    val reactContext = reactApp.reactHost?.currentReactContext ?: return
+    val reactContext =
+      try {
+        reactApp.reactHost?.currentReactContext
+      } catch (_: Throwable) {
+        null
+      } ?: try {
+        @Suppress("DEPRECATION")
+        reactApp.reactNativeHost.reactInstanceManager.currentReactContext
+      } catch (_: Throwable) {
+        null
+      } ?: run {
+        Log.w("OpenBotSelection", "no-react-context ended=$ended")
+        return
+      }
     if (!reactContext.hasActiveReactInstance()) return
     val params = Arguments.createMap().apply {
       putString("messageId", messageId)
