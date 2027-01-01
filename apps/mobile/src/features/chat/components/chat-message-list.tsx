@@ -277,7 +277,7 @@ function estimatedRowSize(rows: VisibleMessage[], width: number, height: number)
     : ESTIMATED_ROW_SIZE;
 }
 
-const DRAW_SCREENS = 1;
+const DRAW_SCREENS = 2;
 const NEWEST_REPLY_ROWS = 12;
 const PRELOAD_ROWS = 16;
 const PRELOAD_CHARACTERS = 6000;
@@ -335,7 +335,7 @@ function useNearbyMarkdown(
 
 const OPENING_DRAW_SCREENS = 0.1;
 const ARRIVAL_SCREENS = 0.7;
-const ADAPTIVE_RENDER = { enterVelocity: 1.5, exitVelocity: 0.5 };
+const ADAPTIVE_RENDER = { enterVelocity: 4, exitVelocity: 1.5 };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
 
 const USER_MESSAGE_ENTRANCE = FadeInDown.duration(240)
@@ -3817,7 +3817,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         automaticallyAdjustKeyboardInsets={false}
         onReady={onReady}
         onStartReached={onStartReached}
-        onStartReachedThreshold={0.5}
+        onStartReachedThreshold={2}
         onEndReached={onEndReached}
         onEndReachedThreshold={NEWER_PAGE_SCREENS}
         style={LIST_STYLE}
