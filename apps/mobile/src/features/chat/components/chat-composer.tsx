@@ -111,7 +111,7 @@ import type { ChatAttachments, ScanCrop } from "./use-chat-attachments";
 import { type ComposerDictation, showNoWordsNotice } from "./use-composer-dictation";
 import { VoiceCallBar } from "./voice-call-bar";
 
-const MAX_INPUT_LINES = 5;
+const MAX_INPUT_LINES = 6;
 const ROW_CONTROL_INSET = 48;
 const FIELD_INSET = 16;
 const BAR_INSET = 16;
@@ -370,9 +370,9 @@ export const ChatComposer = memo(function ChatComposer({
   const keyboardReopened = useRef(false);
   const navigation = useNavigation<NativeStackNavigationProp<ParamListBase>>();
   useEffect(() => {
-    if (!isIOS) return;
     keyboardShown.current = Keyboard.isVisible();
-    const willShow = Keyboard.addListener("keyboardWillShow", () => {
+    const showEvent = isIOS ? "keyboardWillShow" : "keyboardDidShow";
+    const willShow = Keyboard.addListener(showEvent, () => {
       keyboardShown.current = true;
       keyboardReopened.current = false;
     });
@@ -396,7 +396,6 @@ export const ChatComposer = memo(function ChatComposer({
     };
   }, [navigation]);
   const keyboardMissing = () =>
-    isIOS &&
     keyboardFieldUsable.current &&
     !keyboardShown.current &&
     !keyboardReopened.current &&
@@ -472,7 +471,8 @@ export const ChatComposer = memo(function ChatComposer({
   const attachmentsOpen = files.length > 0;
   const reducedMotion = useReducedMotion();
   const shapeDuration = reducedMotion ? 0 : SHAPE_DURATION;
-  const resizes = useMotionPreference("composerResize");
+  const composerResizePreference = useMotionPreference("composerResize");
+  const resizes = isAndroid ? false : composerResizePreference;
 
   const [placeholderWidth, setPlaceholderWidth] = useState(0);
   const placeholderText = dictating
@@ -681,7 +681,7 @@ export const ChatComposer = memo(function ChatComposer({
   }, [disabled]);
 
   const suggestionCount = addressSuggestionCount + tagSuggestions.length;
-  const suggestionsVisible = Boolean((focused || isAndroid) && query && suggestionCount > 0 && !disabled);
+  const suggestionsVisible = Boolean(focused && query && suggestionCount > 0 && !disabled);
   const announcedSuggestions = useRef("");
   useEffect(() => {
     const announcement = suggestionsVisible ? `${suggestionCount}:${query?.query ?? ""}` : "";
@@ -1064,6 +1064,7 @@ export const ChatComposer = memo(function ChatComposer({
                 opacity: 0,
                 fontSize: 16,
                 lineHeight: fieldLineHeight,
+                ...(isAndroid ? { includeFontPadding: false } : null),
               }}
               onTextLayout={({ nativeEvent }) => {
                 const lines = Math.max(1, nativeEvent.lines.length);
@@ -1182,6 +1183,7 @@ export const ChatComposer = memo(function ChatComposer({
                         lineHeight: fieldLineHeight,
                         paddingVertical: COMPOSER_FIELD_VERTICAL_PADDING / 2,
                         textAlignVertical: "top",
+                        ...(isAndroid ? { includeFontPadding: false } : null),
                         ...fieldDirection,
                       }}
                       onSelectionChange={({ nativeEvent: { selection } }) => {
