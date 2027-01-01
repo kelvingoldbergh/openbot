@@ -42,7 +42,10 @@ import {
 } from "@/features/workspace/components/use-connection-appearance";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { showsOnline } from "@/features/workspace/model/server-status";
+import { pageMovesOnUI, useAppDrawerShownOnUI } from "@/features/servers/components/app-drawer-activity";
 import { useLoopingMotionPreference, useMotionPreference } from "@/shared/lib/motion";
+import { isAndroid } from "@/shared/lib/platform";
+import { useAppActive } from "@/shared/lib/use-app-active";
 import { useScreenFocusedWhile } from "@/shared/lib/use-screen-focused-while";
 import { AgentPhoto, type AgentPhotoProps } from "./agent-photo";
 
@@ -240,7 +243,10 @@ function PlushMotion({
   const bobY = useSharedValue(0);
   const tilt = useSharedValue(0);
   const squash = useSharedValue(0);
+  const drawerShown = useAppDrawerShownOnUI();
+  const appActive = useAppActive();
   const motionClock = useFrameCallback(() => {
+    if (pageMovesOnUI.get() || (isAndroid && drawerShown.get())) return;
     const now = Date.now();
     if (busy) {
       const lift = Math.max(2, size * 0.065);
@@ -270,14 +276,14 @@ function PlushMotion({
   }, false);
   useEffect(() => {
     const easing = Easing.inOut(Easing.sin);
-    motionClock.setActive(active);
+    motionClock.setActive(active && appActive);
     if (!active) {
       bobY.set(withTiming(0, { duration: 240, easing }));
       tilt.set(withTiming(0, { duration: 240, easing }));
       squash.set(withTiming(0, { duration: 240, easing }));
     }
     return () => motionClock.setActive(false);
-  }, [active, motionClock, bobY, tilt, squash]);
+  }, [active, appActive, motionClock, bobY, tilt, squash]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },

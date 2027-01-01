@@ -76,7 +76,7 @@ import { showsOnline } from "@/features/workspace/model/server-status";
 import type { AroundLoad } from "@/features/workspace/model/workspace-types";
 import { composerBottomGap, composerKeyboardOffset } from "@/shared/lib/composer-metrics";
 import { haptics } from "@/shared/lib/haptics";
-import { isIOS } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { useAppActive } from "@/shared/lib/use-app-active";
@@ -1013,6 +1013,7 @@ export function ChatView({
   );
 
   const swipeForwardOn = useSharedValue(onSwipeForward !== null && !selection);
+  const swipeForwardFired = useSharedValue(false);
   const swipeForwardAction = useRef(onSwipeForward);
   const selecting = Boolean(selection);
   useEffect(() => {
@@ -1029,21 +1030,33 @@ export function ChatView({
     () =>
       Gesture.Pan()
         .onTouchesDown((_event, manager) => {
+          swipeForwardFired.set(false);
           if (!swipeForwardOn.get() || menuOpenValue.get() || voiceOpenValue.get()) manager.fail();
         })
-        .activeOffsetX(-24 * END_X)
+        .activeOffsetX(-20 * END_X)
         .failOffsetX(8 * END_X)
         .failOffsetY([-12, 12])
+        .onUpdate((event) => {
+          if (!isAndroid || swipeForwardFired.get()) return;
+          const distance = -event.translationX * END_X;
+          if (distance >= 56) {
+            swipeForwardFired.set(true);
+            scheduleOnRN(swipeForward);
+          }
+        })
         .onEnd((event) => {
+          if (swipeForwardFired.get()) return;
           const distance = -event.translationX * END_X;
           const velocity = -event.velocityX * END_X;
           if (
             distance >= SWIPE_FORWARD_DISTANCE ||
             (distance >= SWIPE_FORWARD_FLICK_DISTANCE && velocity >= SWIPE_FORWARD_FLICK_VELOCITY)
-          )
+          ) {
+            swipeForwardFired.set(true);
             scheduleOnRN(swipeForward);
+          }
         }),
-    [swipeForwardOn, menuOpenValue, voiceOpenValue, swipeForward],
+    [swipeForwardOn, swipeForwardFired, menuOpenValue, voiceOpenValue, swipeForward],
   );
 
   const pullPastEnd = useRef(onPullPastEnd);

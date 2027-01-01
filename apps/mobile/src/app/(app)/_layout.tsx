@@ -166,7 +166,7 @@ function ShownScreenTracker({ onChange }: { onChange: (shown: ShownScreen) => vo
 }
 
 function AuthenticatedStack() {
-  const pushAnimation = useReducedMotion() ? "fade" : "slide_from_right";
+  const pushAnimation = useReducedMotion() || isAndroid ? "fade" : "slide_from_right";
   const splitShown = useSplitLayout() !== null;
   const switchLeavesPage = useServerSwitchLeavesPage();
   const columnAnimation = switchLeavesPage ? "none" : splitShown ? "fade" : pushAnimation;
@@ -207,7 +207,7 @@ function AuthenticatedStack() {
     isAndroid
       ? ({
           presentation: "card",
-          animation: "fade_from_bottom",
+          animation: "fade",
           headerShown: false,
           contentStyle: { backgroundColor: sheetBackground },
         } as const)

@@ -381,14 +381,16 @@ export const ChatComposer = memo(function ChatComposer({
       keyboardReopened.current = false;
     });
     let opened = false;
-    const stopListening = navigation.addListener("transitionEnd", (event) => {
-      if (event.data.closing || opened) return;
-      opened = true;
-      const input = inputRef.current;
-      if (keyboardShown.current || !keyboardFieldUsable.current || !input?.isFocused()) return;
-      input.blur();
-      input.focus();
-    });
+    const stopListening = isIOS
+      ? navigation.addListener("transitionEnd", (event) => {
+          if (event.data.closing || opened) return;
+          opened = true;
+          const input = inputRef.current;
+          if (keyboardShown.current || !keyboardFieldUsable.current || !input?.isFocused()) return;
+          input.blur();
+          input.focus();
+        })
+      : () => {};
     return () => {
       willShow.remove();
       didHide.remove();

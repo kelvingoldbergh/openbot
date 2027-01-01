@@ -485,7 +485,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     (href: Href) => {
       if (pendingHref.current) return;
       if (chosenServer.get() !== null) return;
-      if (!drawerOpenOnUI.get() || reducedMotion) {
+      if (!drawerOpenOnUI.get() || reducedMotion || isAndroid) {
         closeDrawer();
         navigate(href);
         return;
