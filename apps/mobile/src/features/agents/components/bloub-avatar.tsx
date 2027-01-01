@@ -197,7 +197,13 @@ const PlushAvatar = memo(function PlushAvatar({
             {picture}
           </FlatBreath>
         ) : (
-          <PlushMotion active={animate} busy={avatarMoodIsBusy(mood)} waiting={mood === "waiting"} size={drawn}>
+          <PlushMotion
+            active={animate}
+            keepMotion={wantsMotion}
+            busy={avatarMoodIsBusy(mood)}
+            waiting={mood === "waiting"}
+            size={drawn}
+          >
             {settling || !live || !canvasReady ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
             {live ? (
               <View style={[StyleSheet.absoluteFill, !canvasReady && { opacity: 0 }]}>
@@ -210,6 +216,7 @@ const PlushAvatar = memo(function PlushAvatar({
                   size={size}
                   pixels={pixels}
                   animate={animate}
+                  wantsMotion={wantsMotion}
                   saturation={saturation}
                   onReady={handleCanvasReady}
                 />
@@ -229,12 +236,14 @@ const PLUSH_IDLE_MS = 1800;
 
 function PlushMotion({
   active,
+  keepMotion = active,
   busy,
   waiting = false,
   size,
   children,
 }: {
   active: boolean;
+  keepMotion?: boolean;
   busy: boolean;
   waiting?: boolean;
   size: number;
@@ -248,42 +257,47 @@ function PlushMotion({
   const motionClock = useFrameCallback(() => {
     if (pageMovesOnUI.get() || (isAndroid && drawerShown.get())) return;
     const now = Date.now();
+    const blend = 0.28;
+    let targetBob: number;
+    let targetTilt: number;
+    let targetSquash: number;
     if (busy) {
       const lift = Math.max(2, size * 0.065);
       const bobPhase = ((now % PLUSH_BOB_MS) / PLUSH_BOB_MS) * Math.PI * 2;
       const tiltPeriod = PLUSH_TILT_MS * 2;
       const tiltPhase = ((now % tiltPeriod) / tiltPeriod) * Math.PI * 2;
-      bobY.set(-lift * 0.375 + Math.cos(bobPhase) * (lift * 0.625));
-      tilt.set(5 * Math.sin(tiltPhase));
-      squash.set(0.2 + 0.8 * Math.cos(bobPhase));
-      return;
-    }
-    if (waiting) {
+      targetBob = -lift * 0.375 + Math.cos(bobPhase) * (lift * 0.625);
+      targetTilt = 5 * Math.sin(tiltPhase);
+      targetSquash = 0.2 + 0.8 * Math.cos(bobPhase);
+    } else if (waiting) {
       const waitLift = Math.max(1.2, size * 0.04);
       const bobPhase = ((now % 3000) / 3000) * Math.PI * 2;
       const tiltPhase = ((now % 3800) / 3800) * Math.PI * 2;
-      bobY.set(-waitLift * 0.375 + Math.cos(bobPhase) * (waitLift * 0.625));
-      tilt.set(3 * Math.sin(tiltPhase));
-      squash.set(0.15 + 0.5 * Math.cos(bobPhase));
-      return;
+      targetBob = -waitLift * 0.375 + Math.cos(bobPhase) * (waitLift * 0.625);
+      targetTilt = 3 * Math.sin(tiltPhase);
+      targetSquash = 0.15 + 0.5 * Math.cos(bobPhase);
+    } else {
+      const idleLift = Math.max(0.8, size * 0.025);
+      const idlePeriod = PLUSH_IDLE_MS * 2;
+      const bobPhase = ((now % idlePeriod) / idlePeriod) * Math.PI * 2;
+      targetBob = (0.4 - idleLift) / 2 + Math.cos(bobPhase) * ((0.4 + idleLift) / 2);
+      targetTilt = 0;
+      targetSquash = 0.075 + 0.275 * Math.cos(bobPhase);
     }
-    const idleLift = Math.max(0.8, size * 0.025);
-    const idlePeriod = PLUSH_IDLE_MS * 2;
-    const bobPhase = ((now % idlePeriod) / idlePeriod) * Math.PI * 2;
-    bobY.set((0.4 - idleLift) / 2 + Math.cos(bobPhase) * ((0.4 + idleLift) / 2));
-    tilt.set(0);
-    squash.set(0.075 + 0.275 * Math.cos(bobPhase));
+    bobY.set(bobY.get() + (targetBob - bobY.get()) * blend);
+    tilt.set(tilt.get() + (targetTilt - tilt.get()) * blend);
+    squash.set(squash.get() + (targetSquash - squash.get()) * blend);
   }, false);
   useEffect(() => {
     const easing = Easing.inOut(Easing.sin);
     motionClock.setActive(active && appActive);
-    if (!active) {
+    if (!keepMotion) {
       bobY.set(withTiming(0, { duration: 240, easing }));
       tilt.set(withTiming(0, { duration: 240, easing }));
       squash.set(withTiming(0, { duration: 240, easing }));
     }
     return () => motionClock.setActive(false);
-  }, [active, appActive, motionClock, bobY, tilt, squash]);
+  }, [active, keepMotion, appActive, motionClock, bobY, tilt, squash]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },
@@ -374,6 +388,7 @@ function PlushCanvas({
   size,
   pixels,
   animate,
+  wantsMotion = animate,
   saturation,
   onReady,
 }: {
@@ -385,6 +400,7 @@ function PlushCanvas({
   size: number;
   pixels: number;
   animate: boolean;
+  wantsMotion?: boolean;
   saturation: DerivedValue<number>;
   onReady: () => void;
 }) {
@@ -392,7 +408,7 @@ function PlushCanvas({
   const geometry = useMemo(() => plushGeometry(seed, mood, thinkingDots, size), [seed, mood, thinkingDots, size]);
   const art = usePlushArt(geometry.shape, avatarHeadColor(seed, hue, color), pixels);
   const [framesPlaying, setFramesPlaying] = useState(false);
-  const frame = usePlushFrame(geometry, animate && art !== null, setFramesPlaying);
+  const frame = usePlushFrame(geometry, animate && art !== null, setFramesPlaying, wantsMotion && art !== null);
   const picture = useDerivedValue(() => recordPlush(frame.get(), art, drawn, saturation.get()));
   useEffect(() => {
     if (!art || (animate && !framesPlaying)) return;

@@ -29,13 +29,15 @@ export function createRestingClock({ steps, stepMs, restMs }: RestingClockOption
   };
   const run = () => {
     users += 1;
-    if (users === 1) timer = setTimeout(tick, stepMs);
+    if (users === 1) {
+      if (step >= steps) step = 0;
+      timer = setTimeout(tick, 16);
+    }
     return () => {
       users -= 1;
       if (users > 0) return;
       clearTimeout(timer);
-      step = 0;
-      progress.set(0);
+      timer = undefined;
     };
   };
   return { progress, run };

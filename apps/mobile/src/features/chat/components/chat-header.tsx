@@ -21,7 +21,7 @@ import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-eff
 import { toolbarMenuItems } from "@/shared/components/toolbar-menu-items";
 import { haptics } from "@/shared/lib/haptics";
 import { BAR_BUTTON_SIZE, NATIVE_BAR_BUTTON_TOP, NATIVE_BAR_HEIGHT, useBarTop } from "@/shared/lib/native-bar";
-import { isIOS } from "@/shared/lib/platform";
+import { isAndroid, isIOS } from "@/shared/lib/platform";
 import { fitTallScript } from "@/shared/lib/tall-script";
 import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
@@ -120,12 +120,13 @@ export const ChatHeader = memo(function ChatHeader({
       ? (title ?? "")
       : null;
   const unreadThreadsShown = threadMenu !== undefined && threadMenu.attention > 0;
+  const headerAvatarSize = isAndroid ? 40 : 32;
   const picture =
     target.kind === "channel" ? (
       <ChannelAvatar
         channel={channelPicture}
         agents={members}
-        size={32}
+        size={headerAvatarSize}
         serverId={target.serverId}
         disconnected={disconnected}
       />
@@ -136,7 +137,7 @@ export const ChatHeader = memo(function ChatHeader({
         hue={target.avatarHue}
         color={target.avatarColor}
         seed={target.avatarSeed}
-        size={32}
+        size={headerAvatarSize}
         animateIdle={false}
       />
     );
@@ -305,7 +306,7 @@ export const ChatHeader = memo(function ChatHeader({
                 ? t("mobile.chat.threads.menuAttention", { name: target.name, count: threadMenu.attention })
                 : t("mobile.chat.threads.menu", { name: target.name })
             }
-            className="min-w-0 flex-row items-center gap-2 pr-4 pl-2.5"
+            className={`min-w-0 flex-row items-center gap-2 pr-4 ${isAndroid ? "pl-1.5" : "pl-2.5"}`}
             style={{ height: pillHeight, maxWidth: titleMaxWidth }}
           >
             {identity}
@@ -313,7 +314,7 @@ export const ChatHeader = memo(function ChatHeader({
         </MenuView>
       ) : (
         <Pressable
-          className="min-w-0 shrink flex-row items-center gap-2 self-stretch pr-4 pl-2.5"
+          className={`min-w-0 shrink flex-row items-center gap-2 self-stretch pr-4 ${isAndroid ? "pl-1.5" : "pl-2.5"}`}
           accessibilityRole="button"
           accessibilityLabel={t("mobile.chat.header.info", { name: target.name })}
           hitSlop={8}

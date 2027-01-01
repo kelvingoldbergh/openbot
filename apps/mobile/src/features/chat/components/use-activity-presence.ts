@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
+import { isAndroid } from "@/shared/lib/platform";
 
 const ACTIVITY_HOLD_MS = 260;
 
@@ -15,14 +16,14 @@ export function useActivityPresence<T>(
     if (live) held.current = rows;
   });
   useEffect(() => {
-    if (live) {
-      setReleased(false);
+    if (live || isAndroid) {
+      setReleased(!live);
       return;
     }
     const timer = setTimeout(() => setReleased(true), ACTIVITY_HOLD_MS);
     return () => clearTimeout(timer);
   }, [live]);
-  const presented = live || released ? rows : held.current;
+  const presented = isAndroid ? rows : live || released ? rows : held.current;
   const concealed = enterLater && !drawn.current;
   useEffect(() => {
     drawn.current = presented.length > 0 && !concealed;

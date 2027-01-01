@@ -99,7 +99,11 @@ export function ChatActivityRow({
     onPress();
   };
   return (
-    <Animated.View entering={activityEntering} exiting={activityExiting} onTouchStart={() => setTouchedPress?.(press)}>
+    <Animated.View
+      entering={activityEntering}
+      exiting={isAndroid ? undefined : activityExiting}
+      onTouchStart={() => setTouchedPress?.(press)}
+    >
       <Pressable
         accessible
         accessibilityLiveRegion="polite"

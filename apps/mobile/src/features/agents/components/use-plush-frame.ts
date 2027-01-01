@@ -21,7 +21,12 @@ interface Playback {
   loop: boolean;
 }
 
-export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayingChange?: (playing: boolean) => void) {
+export function usePlushFrame(
+  geometry: PlushGeometry,
+  animate: boolean,
+  onPlayingChange?: (playing: boolean) => void,
+  keepLoop = animate,
+) {
   const still = useMemo(() => plushStillSequence(geometry), [geometry]);
   const playback = useSharedValue<Playback>({ frames: still.frames, index: 0, loop: false });
   const cursor = useSharedValue(0);
@@ -91,7 +96,7 @@ export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayi
 
   useEffect(() => {
     onEnd.current = null;
-    if (!animate) {
+    if (!keepLoop) {
       if (shown.current.sequence !== still || shown.current.loop) show(geometry, still, 0, false);
       return;
     }
@@ -125,7 +130,7 @@ export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayi
       onEnd.current = null;
       cancel();
     };
-  }, [animate, cursor, geometry, show, still]);
+  }, [keepLoop, cursor, geometry, show, still]);
 
   return useDerivedValue(() => {
     const current = playback.get();

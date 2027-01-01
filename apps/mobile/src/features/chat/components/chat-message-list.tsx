@@ -2224,7 +2224,11 @@ function ChatListFooter() {
     mounted.current = true;
   });
   return (
-    <View ref={view} collapsable={false}>
+    <View
+      ref={view}
+      collapsable={false}
+      onLayout={(event) => listRef?.current?.reportFooterSize(event.nativeEvent.layout.height)}
+    >
       {content}
     </View>
   );
@@ -3638,6 +3642,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       savedChatWorks(messages, activeTurnId) ||
       pendingReveal;
     if (!working && !(waitsForBackgroundWork && online)) return null;
+    if (isAndroid && replying && activity?.phase !== "waiting" && !silentLabel) return null;
     const label = working ? activityLabel : t("mobile.chat.activity.backgroundWork");
     const mood = working ? agentActivityMood(activity) : "waiting";
     const pressTarget = turnId
@@ -3935,7 +3940,11 @@ export const ChatMessageList = memo(function ChatMessageList({
     () => (
       <>
         <Animated.View
-          style={[responseStyle, activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null, isAndroid ? { overflow: "hidden" } : null]}
+          style={[
+            responseStyle,
+            activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null,
+            isAndroid ? { overflow: "hidden", paddingTop: activityRows.length > 0 ? 8 : 0 } : null,
+          ]}
           onLayout={activitySpace.onLayout}
         >
           <View style={activityConcealed ? CONCEALED : undefined}>
