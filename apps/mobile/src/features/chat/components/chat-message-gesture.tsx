@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { haptics } from "@/shared/lib/haptics";
+import { isAndroid } from "@/shared/lib/platform";
 import { END_X, MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { Reply } from "@/shared/ui/icons";
 import { ChatNoHoldAreaContext, ChatSwipeGestureContext, ChatTimeRevealContext } from "./chat-swipe-gesture";
@@ -77,7 +78,7 @@ export function ChatMessageGesture({
   const handlers = useRef({ onReply, onHold });
   handlers.current = { onReply, onHold };
   const canReply = Boolean(onReply) && !selecting;
-  const canHold = Boolean(onHold) && !selecting;
+  const canHold = !isAndroid && Boolean(onHold) && !selecting;
   const listSwipe = useContext(ChatSwipeGestureContext);
   const timeReveal = useContext(ChatTimeRevealContext);
   const canRevealTime = timeReveal !== null && !selecting;
