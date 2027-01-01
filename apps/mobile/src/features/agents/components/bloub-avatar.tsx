@@ -146,6 +146,9 @@ const PlushAvatar = memo(function PlushAvatar({
   const animate = wantsMotion && focused;
   const [live, setLive] = useState(animate);
   if (animate && !live) setLive(true);
+  const [canvasReady, setCanvasReady] = useState(false);
+  const handleCanvasReady = useCallback(() => setCanvasReady(true), []);
+  if (!live && canvasReady) setCanvasReady(false);
   const { shown, style: popStyle } = usePlushPop(seed, hue, color, transition === "pop" && facesMove);
   const appearance = useConnectionAppearance(disconnected);
   const [saturated, setSaturated] = useState(!disconnected);
@@ -191,7 +194,7 @@ const PlushAvatar = memo(function PlushAvatar({
           </FlatBreath>
         ) : (
           <PlushMotion active={animate} busy={avatarMoodIsBusy(mood)} size={drawn}>
-            {settling || !live ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
+            {settling || !live || !canvasReady ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
             {live ? (
               <PlushCanvas
                 seed={shown.seed}
@@ -203,7 +206,7 @@ const PlushAvatar = memo(function PlushAvatar({
                 pixels={pixels}
                 animate={animate}
                 saturation={saturation}
-                fallback={picture}
+                onReady={handleCanvasReady}
               />
             ) : null}
           </PlushMotion>
@@ -367,7 +370,7 @@ function PlushCanvas({
   pixels,
   animate,
   saturation,
-  fallback,
+  onReady,
 }: {
   seed: string;
   hue: AvatarHue | null;
@@ -378,14 +381,25 @@ function PlushCanvas({
   pixels: number;
   animate: boolean;
   saturation: DerivedValue<number>;
-  fallback: ReactNode;
+  onReady: () => void;
 }) {
   const drawn = size * PLUSH_BODY_SCALE;
   const geometry = useMemo(() => plushGeometry(seed, mood, thinkingDots, size), [seed, mood, thinkingDots, size]);
   const art = usePlushArt(geometry.shape, avatarHeadColor(seed, hue, color), pixels);
   const frame = usePlushFrame(geometry, animate && art !== null);
   const picture = useDerivedValue(() => recordPlush(frame.get(), art, drawn, saturation.get()));
-  if (!art) return fallback;
+  useEffect(() => {
+    if (!art) return;
+    let frame2 = 0;
+    const frame1 = requestAnimationFrame(() => {
+      frame2 = requestAnimationFrame(() => onReady());
+    });
+    return () => {
+      cancelAnimationFrame(frame1);
+      if (frame2) cancelAnimationFrame(frame2);
+    };
+  }, [art, onReady]);
+  if (!art) return null;
   return (
     <Canvas accessibilityElementsHidden accessible={false} pointerEvents="none" style={{ width: drawn, height: drawn }}>
       <Picture picture={picture} />

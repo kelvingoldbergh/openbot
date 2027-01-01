@@ -104,14 +104,39 @@ function loopEngine(geometry: PlushGeometry): BotEngine {
 
 const lifeTime = (index: number) => SETTLED + LIFE_SWING * (1 - Math.cos((index / LOOP_FRAMES) * Math.PI * 2));
 
+function loopLook(state: PlushState, index: number): Look {
+  const base = lookOf(state);
+  const phase = (index / LOOP_FRAMES) * Math.PI * 2;
+  if (state === "thinking") {
+    return {
+      ...base,
+      yaw: 22 * Math.sin(phase),
+      pitch: 14 + 10 * Math.cos(phase * 2),
+      mix: 1,
+      wander: 0.65,
+    };
+  }
+  if (state === "idle") {
+    return {
+      ...base,
+      yaw: 12 * Math.sin(phase),
+      pitch: 5 * Math.sin(phase * 2),
+      mix: 0.55,
+      wander: 0.5,
+    };
+  }
+  return base;
+}
+
 function* loopFrames(geometry: PlushGeometry): Generator<[PlushFrame, FrameSource]> {
   const engine = loopEngine(geometry);
   const dots = geometry.state === "thinking" ? SHOWN_DECOR : NO_DECOR;
   const zs = geometry.state === "asleep" ? SHOWN_DECOR : NO_DECOR;
   for (let index = 0; index < LOOP_FRAMES; index += 1) {
+    const t = index / PLUSH_FPS;
+    engine.setLook(loopLook(geometry.state, index), t, 1 / PLUSH_FPS);
     const sampled = engine.sample(lifeTime(index));
     const eyes = sampled.eyes.map(eyeSample);
-    const t = index / PLUSH_FPS;
     yield [plushFrame(sampled, eyes, dots, zs, t), { eyes, t, dots, zs }];
   }
 }
