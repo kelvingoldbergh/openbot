@@ -1109,7 +1109,9 @@ const MessageRow = memo(function MessageRow({
     footer,
     body: fileBody,
     finished: finishedBody,
-    selectable: message.kind === "message" && message.author === "user" && !bubble,
+    selectable: isAndroid
+      ? message.kind === "message" && !message.streaming && !waiting && !selecting
+      : message.kind === "message" && message.author === "user" && !bubble,
     color: textColor,
     tone,
     playback,
@@ -1490,7 +1492,7 @@ const MessageRow = memo(function MessageRow({
       ) : null}
       {stillWorking ? <ChatAgentNotice icon={Clock} tone="muted" text={t("mobile.chat.reply.stillWorking")} /> : null}
       {outbox ? <ChatOutboxStatus status={outbox} /> : null}
-      {messageActions.open && shared.screenReaderEnabled ? (
+      {messageActions.open && (isAndroid || shared.screenReaderEnabled) ? (
         <ChatMessageActionsButton align={message.author === "user" ? "end" : "start"} onOpen={messageActions.open} />
       ) : null}
     </View>
