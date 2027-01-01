@@ -751,17 +751,20 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
                 </Animated.View>
                 <Animated.View
                   className="absolute inset-0"
+                  pointerEvents={drawerActive ? "auto" : "none"}
                   style={scrimTouchStyle}
                   accessibilityElementsHidden={!drawerOpen}
                   importantForAccessibility={drawerOpen ? "auto" : "no-hide-descendants"}
                 >
                   <Animated.View className="absolute inset-0 bg-drawer-scrim" pointerEvents="none" style={scrimStyle} />
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t("mobile.server.drawer.close")}
-                    className="flex-1"
-                    onPress={closeDrawer}
-                  />
+                  {drawerActive ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t("mobile.server.drawer.close")}
+                      className="flex-1"
+                      onPress={closeDrawer}
+                    />
+                  ) : null}
                 </Animated.View>
               </Animated.View>
             </GestureDetector>

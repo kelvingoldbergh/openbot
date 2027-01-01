@@ -212,7 +212,7 @@ export function ChatSelectionBar({
             }}
           >
             <ChatGlassButton
-              accessibilityLabel={t("mobile.chat.message.copy")}
+              accessibilityLabel={t(isAndroid ? "common.copy" : "mobile.chat.message.copy")}
               className="h-10 flex-row items-center px-3.5"
               disabled={!hasSelection}
               fallbackBackground={fallbackBackground}
@@ -224,7 +224,7 @@ export function ChatSelectionBar({
               <View className="flex-row items-center gap-1.5">
                 <Copy size={ICON_SIZE} color={iconColor} />
                 <Typography.Paragraph type="body-sm" weight="semibold">
-                  {t("mobile.chat.message.copy")}
+                  {t(isAndroid ? "common.copy" : "mobile.chat.message.copy")}
                 </Typography.Paragraph>
               </View>
             </ChatGlassButton>

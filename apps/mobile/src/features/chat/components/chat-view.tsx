@@ -32,6 +32,7 @@ import type { ComposerContextMeter } from "@/features/chat/components/composer-c
 import { DraftedChatComposer } from "@/features/chat/components/drafted-chat-composer";
 import { useChatAttachments } from "@/features/chat/components/use-chat-attachments";
 import { useChatMotion } from "@/features/chat/components/use-chat-motion";
+import { SheetScrollEdgeEffect } from "@/shared/components/sheet-scroll-edge-effect";
 import type { QuestionPromptController } from "@/features/chat/components/use-question-prompt";
 import { VoiceAgentAvatar } from "@/features/chat/components/voice-call-bar";
 import { useOutbox } from "@/features/chat/context/outbox-context";
@@ -1651,6 +1652,18 @@ export function ChatView({
                 pointerEvents="box-none"
                 onLayout={motion.onComposerLayout}
               >
+                {isAndroid ? (
+                  <SheetScrollEdgeEffect
+                    androidBottomColor={chatBackground}
+                    style={{
+                      position: "absolute",
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height: composerBottomGap(insets.bottom) + 38,
+                    }}
+                  />
+                ) : null}
                 {onPullPastEnd !== null ? (
                   <ChatEndPullRing pull={endPull} target={target} leadAgentId={channelLeadAgentId} />
                 ) : null}

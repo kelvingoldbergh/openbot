@@ -12,6 +12,7 @@ import {
   useChatSwipePreference,
 } from "@/features/settings/model/chat-swipe";
 import { saveDrawerSwipePreference, useDrawerSwipePreference } from "@/features/settings/model/drawer-swipe";
+import { isAndroid } from "@/shared/lib/platform";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
 import { END_X } from "@/shared/lib/text-direction";
@@ -69,7 +70,15 @@ export function GesturesSettingsScreen() {
             preference: drawerSwipe,
             save: saveDrawerSwipePreference,
           },
-          { label: t("mobile.settings.conversations.pullInfo"), preference: chatPull, save: saveChatPullPreference },
+          ...(isAndroid
+            ? []
+            : [
+                {
+                  label: t("mobile.settings.conversations.pullInfo"),
+                  preference: chatPull,
+                  save: saveChatPullPreference,
+                },
+              ]),
         ]}
         dark={dark}
       />

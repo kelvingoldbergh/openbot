@@ -44,27 +44,39 @@ interface SheetScrollEdgeEffectProps {
   surface?: "canvas" | "sheet";
   fadeStart?: number;
   androidBarCover?: AndroidBarCover;
+  androidBottomColor?: string;
 }
 
 function AndroidScrollEdgeEffect({
   style,
   surface,
   androidBarCover,
+  androidBottomColor,
 }: {
   style: StyleProp<ViewStyle>;
   surface: "canvas" | "sheet";
   androidBarCover?: AndroidBarCover;
+  androidBottomColor?: string;
 }) {
   const background = useThemeColor("background");
   const sheet = useCSSVariable("--openbot-bg-sheet");
   const gradientId = `sheet-scroll-edge-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const color = androidBarCover?.color ?? String(surface === "sheet" ? (sheet ?? background) : background);
+  const color =
+    androidBottomColor ??
+    androidBarCover?.color ??
+    String(surface === "sheet" ? (sheet ?? background) : background);
   const stops = androidBarCover ? barCoverStops(androidBarCover) : FADE_STOPS;
   return (
     <View pointerEvents="none" style={style}>
       <Svg height="100%" width="100%">
         <Defs>
-          <LinearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
+          <LinearGradient
+            id={gradientId}
+            x1="0"
+            x2="0"
+            y1={androidBottomColor ? "1" : "0"}
+            y2={androidBottomColor ? "0" : "1"}
+          >
             {stops.map(({ offset, opacity }) => (
               <Stop key={`${offset}-${opacity}`} offset={offset} stopColor={color} stopOpacity={opacity} />
             ))}
@@ -81,7 +93,15 @@ export function SheetScrollEdgeEffect({
   surface = "canvas",
   fadeStart = 0,
   androidBarCover,
+  androidBottomColor,
 }: SheetScrollEdgeEffectProps) {
   if (isIOS) return <ProgressiveSheetBlur style={style} surface={surface} fadeStart={fadeStart} />;
-  return <AndroidScrollEdgeEffect style={style} surface={surface} androidBarCover={androidBarCover} />;
+  return (
+    <AndroidScrollEdgeEffect
+      style={style}
+      surface={surface}
+      androidBarCover={androidBarCover}
+      androidBottomColor={androidBottomColor}
+    />
+  );
 }

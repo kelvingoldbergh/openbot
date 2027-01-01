@@ -178,13 +178,16 @@ const AgentRowBody = memo(function AgentRowBody({
           className="min-h-17 w-full flex-row items-center gap-3.5 py-1"
           style={{
             backgroundColor: background,
-            opacity: pressed ? 0.58 : 1,
+            opacity: !isAndroid && pressed ? 0.58 : 1,
             paddingLeft: CHAT_ROW_LEFT_INSET,
             paddingRight: CHAT_ROW_RIGHT_INSET,
           }}
         >
           {avatar}
-          <View className="min-w-0 flex-1 gap-0.5">
+          <View
+            className="min-w-0 flex-1 gap-0.5"
+            style={isAndroid && pressed ? { opacity: 0.58 } : undefined}
+          >
             <ChatRowHeading
               name={agent.name}
               title={agent.title.trim()}
