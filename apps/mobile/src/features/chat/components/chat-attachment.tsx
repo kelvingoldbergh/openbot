@@ -344,7 +344,8 @@ function ChatFileAttachment({
                         setImageLoaded(true);
                         if (source.width <= 0 || source.height <= 0) return;
                         const size = { width: source.width, height: source.height };
-                        if (dimensions && sameShape(dimensions, size)) return;
+                        const current = decoded ?? dimensions;
+                        if (current && sameShape(current, size)) return;
                         rememberImageDimensions(attachment.id, size);
                         setDecoded(size);
                       }}

@@ -20,5 +20,7 @@ function decodePrefix(base64: string): Uint8Array | null {
 }
 
 export function sameShape(left: ImageDimensions, right: ImageDimensions) {
-  return Math.abs(left.width / left.height - right.width / right.height) < 0.01;
+  const leftRatio = left.width / left.height;
+  const rightRatio = right.width / right.height;
+  return Math.abs(leftRatio - rightRatio) / Math.max(leftRatio, rightRatio) < 0.02;
 }
