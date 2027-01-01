@@ -65,6 +65,7 @@ export function ThinkingTextGradient({
   );
   return (
     <View
+      style={isAndroid ? { paddingLeft: 2, paddingRight: 1 } : undefined}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       accessible={false}
       accessibilityElementsHidden
@@ -75,7 +76,6 @@ export function ThinkingTextGradient({
         <MaskedView
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
-          renderToHardwareTextureAndroid
           maskElement={isAndroid ? copy("#000") : band("#000")}
         >
           {isAndroid ? band(muted) : copy(muted)}

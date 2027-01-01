@@ -116,6 +116,15 @@ function loopLook(state: PlushState, index: number): Look {
       wander: 0.65,
     };
   }
+  if (state === "notify") {
+    return {
+      ...base,
+      yaw: 15 * Math.sin(phase),
+      pitch: 6 + 6 * Math.cos(phase * 2),
+      mix: 0.85,
+      wander: 0.55,
+    };
+  }
   if (state === "idle") {
     return {
       ...base,

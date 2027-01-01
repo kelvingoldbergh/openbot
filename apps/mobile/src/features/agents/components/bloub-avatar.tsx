@@ -193,21 +193,23 @@ const PlushAvatar = memo(function PlushAvatar({
             {picture}
           </FlatBreath>
         ) : (
-          <PlushMotion active={animate} busy={avatarMoodIsBusy(mood)} size={drawn}>
+          <PlushMotion active={animate} busy={avatarMoodIsBusy(mood)} waiting={mood === "waiting"} size={drawn}>
             {settling || !live || !canvasReady ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
             {live ? (
-              <PlushCanvas
-                seed={shown.seed}
-                hue={shown.hue}
-                color={shown.color}
-                mood={mood}
-                thinkingDots={thinkingDots}
-                size={size}
-                pixels={pixels}
-                animate={animate}
-                saturation={saturation}
-                onReady={handleCanvasReady}
-              />
+              <View style={[StyleSheet.absoluteFill, !canvasReady && { opacity: 0 }]}>
+                <PlushCanvas
+                  seed={shown.seed}
+                  hue={shown.hue}
+                  color={shown.color}
+                  mood={mood}
+                  thinkingDots={thinkingDots}
+                  size={size}
+                  pixels={pixels}
+                  animate={animate}
+                  saturation={saturation}
+                  onReady={handleCanvasReady}
+                />
+              </View>
             ) : null}
           </PlushMotion>
         )}
@@ -224,11 +226,13 @@ const PLUSH_IDLE_MS = 1800;
 function PlushMotion({
   active,
   busy,
+  waiting = false,
   size,
   children,
 }: {
   active: boolean;
   busy: boolean;
+  waiting?: boolean;
   size: number;
   children: ReactNode;
 }) {
@@ -265,6 +269,28 @@ function PlushMotion({
       );
       return;
     }
+    if (waiting) {
+      const waitLift = Math.max(1.2, size * 0.04);
+      bobY.set(
+        withSequence(
+          withTiming(-waitLift, { duration: 750, easing }),
+          withRepeat(withTiming(waitLift * 0.25, { duration: 1500, easing }), -1, true),
+        ),
+      );
+      tilt.set(
+        withSequence(
+          withTiming(-3, { duration: 950, easing }),
+          withRepeat(withTiming(3, { duration: 1900, easing }), -1, true),
+        ),
+      );
+      squash.set(
+        withSequence(
+          withTiming(0.65, { duration: 750, easing }),
+          withRepeat(withTiming(-0.35, { duration: 1500, easing }), -1, true),
+        ),
+      );
+      return;
+    }
     bobY.set(
       withSequence(
         withTiming(-Math.max(0.8, size * 0.025), { duration: PLUSH_IDLE_MS / 2, easing }),
@@ -278,7 +304,7 @@ function PlushMotion({
         withRepeat(withTiming(-0.2, { duration: PLUSH_IDLE_MS, easing }), -1, true),
       ),
     );
-  }, [active, busy, size, bobY, tilt, squash]);
+  }, [active, busy, waiting, size, bobY, tilt, squash]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },

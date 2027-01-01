@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { Skeleton } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { longPressDelay } from "@/shared/lib/platform";
 import { useText } from "@/shared/lib/text";
@@ -131,7 +131,7 @@ function ImageCard({
       ) : held ? (
         <>
           <Skeleton isLoading={!loaded} className="rounded-none" style={FILL} />
-          {shownUpload !== undefined && uri ? (
+          {Platform.OS !== "android" && shownUpload !== undefined && uri ? (
             <Image
               source={uri}
               recyclingKey={`${serverId}:${attachment.id}:upload`}
@@ -148,7 +148,7 @@ function ImageCard({
               recyclingKey={`${serverId}:${attachment.id}`}
               placeholder={thumbhashPlaceholder(attachment)}
               placeholderContentFit="cover"
-              transition={localUri ? 0 : 220}
+              transition={localUri || Platform.OS === "android" ? 0 : 220}
               contentFit="cover"
               accessible={false}
               style={FILL}

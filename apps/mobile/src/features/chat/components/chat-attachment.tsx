@@ -12,7 +12,7 @@ import { router } from "expo-router";
 import { Button, Skeleton, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Pressable, useWindowDimensions, View } from "react-native";
+import { AppState, Platform, Pressable, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useRemoteChatContent } from "@/features/servers/model/use-remote-chat-content";
 import { useFullVisualPreference } from "@/features/settings/model/visual-preview";
@@ -52,7 +52,7 @@ export function useImageMemoryWarning() {
     if (imageMemoryWarningUsers === 1) {
       imageMemoryWarningSub = AppState.addEventListener("memoryWarning", () => {
         reportedVisualHeights.clear();
-        void Image.clearMemoryCache();
+        if (Platform.OS !== "android") void Image.clearMemoryCache();
       });
     }
     return () => {
@@ -319,7 +319,7 @@ function ChatFileAttachment({
                     className="rounded-none"
                     style={FILL}
                   />
-                  {shownUpload !== undefined && uri ? (
+                  {Platform.OS !== "android" && shownUpload !== undefined && uri ? (
                     <Image
                       source={uri}
                       recyclingKey={`${serverId}:${attachment.id}:upload`}
@@ -336,7 +336,7 @@ function ChatFileAttachment({
                       recyclingKey={`${serverId}:${attachment.id}`}
                       placeholder={thumbhashPlaceholder(attachment)}
                       placeholderContentFit="contain"
-                      transition={localUri ? 0 : 220}
+                      transition={localUri || Platform.OS === "android" ? 0 : 220}
                       contentFit="contain"
                       accessibilityLabel={attachment.name}
                       style={FILL}
