@@ -2092,7 +2092,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   const codeColor = tone?.foreground ?? themeForeground;
   const animateTail = (streaming || playing) && !flushed && animationEnabled && textReveal;
   const presentation = useMemo<TextPresentation>(() => {
-    const style: TextStyle = fontWeight ? { color: color ?? codeColor, fontWeight } : { color: color ?? codeColor };
+    const androidGlyphPad: TextStyle = Platform.OS === "android" ? { paddingLeft: 3, paddingRight: 1 } : {};
+    const style: TextStyle = fontWeight
+      ? { color: color ?? codeColor, fontWeight, ...androidGlyphPad }
+      : { color: color ?? codeColor, ...androidGlyphPad };
     const mentionOffset = 4 * fontScale;
     return {
       selectable,
@@ -2145,7 +2148,10 @@ export const ChatMarkdown = memo(function ChatMarkdown({
     math,
   ]);
   const screenPresentation = useMemo<TextPresentation>(() => {
-    const style: TextStyle = fontWeight ? { color: themeForeground, fontWeight } : { color: themeForeground };
+    const androidGlyphPad: TextStyle = Platform.OS === "android" ? { paddingLeft: 3, paddingRight: 1 } : {};
+    const style: TextStyle = fontWeight
+      ? { color: themeForeground, fontWeight, ...androidGlyphPad }
+      : { color: themeForeground, ...androidGlyphPad };
     return {
       ...presentation,
       style,
