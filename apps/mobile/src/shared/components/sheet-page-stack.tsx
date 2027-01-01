@@ -11,7 +11,8 @@ export function SheetPageStack({ title, opaqueHeader = false }: { title?: string
   const transparentHeader = isIOS && !opaqueHeader;
   return (
     <Stack
-      screenOptions={{
+      screenOptions={(props) => ({
+        ...androidBackOptions(props, { includeRoot: true }),
         ...sheetHeaderInsetOptions,
         presentation: "card",
         ...headerFontOptions,
@@ -22,7 +23,7 @@ export function SheetPageStack({ title, opaqueHeader = false }: { title?: string
         headerBlurEffect: "none",
         scrollEdgeEffects: { top: "hidden", bottom: "soft" },
         contentStyle: { backgroundColor: background },
-      }}
+      })}
     >
       <Stack.Screen name="index" options={title === undefined ? undefined : { title }} />
     </Stack>
@@ -31,7 +32,7 @@ export function SheetPageStack({ title, opaqueHeader = false }: { title?: string
 
 export function sheetStackOptions(background: string, { insets = true }: { insets?: boolean } = {}) {
   return (props: Parameters<typeof androidBackOptions>[0]): NativeStackNavigationOptions => ({
-    ...androidBackOptions(props),
+    ...androidBackOptions(props, { includeRoot: true }),
     ...(insets ? sheetHeaderInsetOptions : {}),
     presentation: "card",
     headerBackButtonDisplayMode: "minimal",

@@ -570,6 +570,7 @@ interface ChatMessageListProps {
   onOpenBranchSource?: () => void;
   onReact?: (message: ChatBubbleMessage, emoji: string | null) => Promise<void>;
   selectingMessageId?: string | null;
+  clearingNativeSelectionId?: string | null;
   onSelectText?: (message: ChatBubbleMessage, shown: string) => void;
   onSelectionChange?: (selected: string) => void;
   onDismissSelection?: () => void;
@@ -833,6 +834,7 @@ const MessageRow = memo(function MessageRow({
   upload,
   outbox,
   selecting,
+  clearSelection,
   arriving,
   animate,
   playing,
@@ -863,6 +865,7 @@ const MessageRow = memo(function MessageRow({
   upload?: ChatUpload;
   outbox?: OutboxRowStatus;
   selecting: boolean;
+  clearSelection: boolean;
   shared: MessageRowShared;
 }) {
   const { t } = useText();
@@ -1111,7 +1114,9 @@ const MessageRow = memo(function MessageRow({
     footer,
     body: fileBody,
     finished: finishedBody,
-    selectable: isAndroid ? !selecting : message.kind === "message" && message.author === "user" && !bubble,
+    selectable: isAndroid
+      ? !selecting && !clearSelection
+      : message.kind === "message" && message.author === "user" && !bubble,
     color: textColor,
     tone,
     playback,
@@ -1431,6 +1436,8 @@ const MessageRow = memo(function MessageRow({
   return (
     <View
       key={message.id}
+      nativeID={isAndroid ? `openbot-msg:${message.id}` : undefined}
+      collapsable={isAndroid ? false : undefined}
       ref={selecting ? actions.selectionArea : undefined}
       className={
         message.author === "agent"
@@ -1618,6 +1625,7 @@ interface RowContextValue {
   upload: ChatUpload | null | undefined;
   outboxStatuses: ReadonlyMap<string, OutboxRowStatus> | undefined;
   selectingMessageId: string | null;
+  clearingNativeSelectionId: string | null;
   turnSummaries: ReadonlyMap<string, TurnStepsSummary> | undefined;
   onOpenTurn: ((turnId: string) => void) | undefined;
   dayLabels: ReadonlyMap<string, string>;
@@ -1703,6 +1711,7 @@ function sameGlobalRowContext(previous: RowContextValue, next: RowContextValue):
     previous.upload === next.upload &&
     previous.outboxStatuses === next.outboxStatuses &&
     previous.selectingMessageId === next.selectingMessageId &&
+    previous.clearingNativeSelectionId === next.clearingNativeSelectionId &&
     previous.turnSummaries === next.turnSummaries &&
     previous.onOpenTurn === next.onOpenTurn &&
     previous.dayLabels === next.dayLabels &&
@@ -1862,6 +1871,7 @@ interface ChatRowBodyProps {
   upload: ChatUpload | undefined;
   outbox: OutboxRowStatus | undefined;
   selecting: boolean;
+  clearSelection: boolean;
   arriving: boolean;
   animate: boolean;
   playing: boolean;
@@ -1892,6 +1902,7 @@ const ChatRowBody = memo(function ChatRowBody({
   upload,
   outbox,
   selecting,
+  clearSelection,
   arriving,
   animate,
   playing,
@@ -1918,6 +1929,7 @@ const ChatRowBody = memo(function ChatRowBody({
         upload={upload}
         outbox={outbox}
         selecting={selecting}
+        clearSelection={clearSelection}
         arriving={arriving}
         animate={animate}
         playing={playing}
@@ -1985,6 +1997,7 @@ function buildRowProps(row: RowContextValue, item: VisibleMessage, index: number
     upload: row.upload?.messageId === message.id ? row.upload : undefined,
     outbox: row.outboxStatuses?.get(message.id),
     selecting: message.id === row.selectingMessageId,
+    clearSelection: message.id === row.clearingNativeSelectionId,
     arriving,
     animate: row.animationActive && (arriving || revealed),
     playing: arriving && row.playbackActive,
@@ -2017,6 +2030,7 @@ function sameRowProps(previous: ChatRowBodyProps, next: ChatRowBodyProps): boole
     previous.upload === next.upload &&
     previous.outbox === next.outbox &&
     previous.selecting === next.selecting &&
+    previous.clearSelection === next.clearSelection &&
     previous.arriving === next.arriving &&
     previous.animate === next.animate &&
     previous.playing === next.playing &&
@@ -2763,6 +2777,7 @@ export const ChatMessageList = memo(function ChatMessageList({
   onOpenBranchSource,
   onReact,
   selectingMessageId = null,
+  clearingNativeSelectionId = null,
   onSelectText,
   onSelectionChange,
   onDismissSelection,
@@ -3482,6 +3497,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       upload,
       outboxStatuses,
       selectingMessageId,
+      clearingNativeSelectionId,
       turnSummaries,
       onOpenTurn,
       dayLabels,
@@ -3515,6 +3531,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       upload,
       outboxStatuses,
       selectingMessageId,
+      clearingNativeSelectionId,
       turnSummaries,
       onOpenTurn,
       dayLabels,

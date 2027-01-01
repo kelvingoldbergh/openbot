@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import { Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
@@ -114,13 +114,21 @@ export function androidBackOptions(
     navigation,
     route,
   }: {
-    navigation: { getState(): { routes: readonly { key: string }[] }; goBack(): void };
+    navigation: {
+      getState(): { routes: readonly { key: string }[] };
+      canGoBack?: () => boolean;
+      goBack(): void;
+    };
     route: { key?: string };
   },
-  { glass = false }: { glass?: boolean } = {},
+  { glass = false, includeRoot = false }: { glass?: boolean; includeRoot?: boolean } = {},
 ) {
-  if (!isAndroid || navigation.getState().routes[0]?.key === route.key) return null;
-  return { headerLeft: () => <AndroidStackBackButton glass={glass} onPress={() => navigation.goBack()} /> };
+  if (!isAndroid || (!includeRoot && navigation.getState().routes[0]?.key === route.key)) return null;
+  const goBack = () => {
+    if (navigation.canGoBack?.() ?? true) navigation.goBack();
+    else router.back();
+  };
+  return { headerLeft: () => <AndroidStackBackButton glass={glass} onPress={goBack} /> };
 }
 
 export function GlassCircle({ glass, children }: { glass?: ViewStyle; children: ReactNode }) {

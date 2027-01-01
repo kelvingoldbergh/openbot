@@ -81,7 +81,7 @@ export function ChatMessageGesture({
   const canHold = Boolean(onHold) && !selecting;
   const listSwipe = useContext(ChatSwipeGestureContext);
   const timeReveal = useContext(ChatTimeRevealContext);
-  const canRevealTime = timeReveal !== null && !selecting;
+  const canRevealTime = timeReveal !== null && !selecting && !(isAndroid && listSwipe !== null);
   const [noHoldAreas, setNoHoldAreas] = useState<readonly AnimatedRef[]>([]);
   const addNoHoldArea = useCallback((area: AnimatedRef) => {
     setNoHoldAreas((areas) => [...areas, area]);

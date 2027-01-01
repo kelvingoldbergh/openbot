@@ -98,6 +98,7 @@ export function SheetScrollView({
   const stickyEdge = scrollEdgeEffect && !nativeHeader;
   const showCustomEdge = stickyEdge && isIOS;
   const androidFade = isAndroid && !header && (headerShown || scrollEdgeEffect) && !androidBlurHeader;
+  const androidNoHeaderTopInset = isAndroid && !headerShown && !header ? insets.top : 0;
   const [viewportHeight, setViewportHeight] = useState(0);
   const androidScrollProps = isAndroid
     ? {
@@ -157,7 +158,10 @@ export function SheetScrollView({
           </View>
           {androidBlurHeader ? <View style={{ height: headerHeight }} /> : null}
           <View
-            style={sideInsets && !nativeInsets ? { paddingLeft: insets.left, paddingRight: insets.right } : undefined}
+            style={[
+              sideInsets && !nativeInsets ? { paddingLeft: insets.left, paddingRight: insets.right } : undefined,
+              androidNoHeaderTopInset > 0 ? { paddingTop: androidNoHeaderTopInset } : undefined,
+            ]}
           >
             <View className={contentContainerClassName}>{children}</View>
           </View>

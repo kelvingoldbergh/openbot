@@ -9,7 +9,7 @@ import { router, useIsFocused } from "expo-router";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BackHandler, Keyboard, Pressable, useColorScheme, View } from "react-native";
+import { BackHandler, DeviceEventEmitter, Keyboard, Pressable, useColorScheme, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { KeyboardGestureArea } from "react-native-keyboard-controller";
 import Animated, { useSharedValue } from "react-native-reanimated";
@@ -129,6 +129,7 @@ import { ChatBackdropUndo } from "./chat-backdrop-undo";
 import type { OutboxRowStatus } from "./chat-outbox-status";
 import { ChatQueueButton } from "./chat-queue-button";
 import { ChatSelectionBar } from "./chat-selection-bar";
+import { copyToClipboard } from "./use-copy-message";
 import { addPastedFiles, ChatDropTarget } from "./composer-paste-target";
 import { type ComposerVoice, liveVoice } from "./composer-voice";
 import { useChatDictation } from "./use-chat-dictation";
@@ -396,10 +397,39 @@ export function ChatView({
     "accent-foreground",
   ]);
   const [replyTarget, setReplyTarget] = useState<ChatBubbleMessage | null>(null);
-  const [selection, setSelection] = useState<{ message: ChatBubbleMessage; shown: string; selected: string } | null>(
-    null,
-  );
-  const selectionQuote = selection ? selection.selected.trim() || markdownPlainText(selection.shown) : "";
+  const [selection, setSelection] = useState<{
+    message: ChatBubbleMessage;
+    shown: string;
+    selected: string;
+    native?: boolean;
+    locked?: boolean;
+  } | null>(null);
+  const selectionQuote = selection
+    ? isAndroid
+      ? selection.selected.trim()
+      : selection.selected.trim() || markdownPlainText(selection.shown)
+    : "";
+  const hasSelectionQuote = selectionQuote.length > 0;
+  const [clearingNativeSelectionId, setClearingNativeSelectionId] = useState<string | null>(null);
+  const selectionTouchedAt = useRef(0);
+  const nativeSelectionClearTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const clearNativeSelection = useCallback((messageId: string) => {
+    if (!isAndroid) return;
+    setClearingNativeSelectionId(messageId);
+  }, []);
+  useEffect(() => {
+    if (!clearingNativeSelectionId) return;
+    const frame = requestAnimationFrame(() => setClearingNativeSelectionId(null));
+    return () => cancelAnimationFrame(frame);
+  }, [clearingNativeSelectionId]);
+  const touchSelectionArea = useCallback(() => {
+    selectionTouchedAt.current = Date.now();
+    if (nativeSelectionClearTimer.current) {
+      clearTimeout(nativeSelectionClearTimer.current);
+      nativeSelectionClearTimer.current = undefined;
+    }
+    setSelection((current) => (current?.native && !current.locked ? { ...current, locked: true } : current));
+  }, []);
   const [replyFocusVersion, setReplyFocusVersion] = useState(0);
   const draftChat = useMemo(
     () => ({ kind: target.kind, serverId: target.serverId, id: target.id }),
@@ -1124,7 +1154,8 @@ export function ChatView({
     const submittedReply = replyTarget;
     setReplyTarget(null);
     const replaces = takeEditedMessages();
-    if (selection && body) {
+    if (selection && hasSelectionQuote && body) {
+      if (selection.native) clearNativeSelection(selection.message.id);
       deliver(
         serializeSelectionInstruction(body, selectionQuote),
         hostMessageId(selection.message.id),
@@ -1183,8 +1214,40 @@ export function ChatView({
   }
 
   function sendSelectionAction(instruction: string): void {
-    if (!canSend || !selection) return;
-    deliver(serializeSelectionInstruction(instruction, selectionQuote), hostMessageId(selection.message.id), []);
+    if (!canSend || !selection || !hasSelectionQuote) return;
+    const messageId = selection.message.id;
+    if (selection.native) clearNativeSelection(messageId);
+    deliver(serializeSelectionInstruction(instruction, selectionQuote), hostMessageId(messageId), []);
+  }
+
+  function quoteSelection(): void {
+    if (!selection || !hasSelectionQuote) return;
+    const quoted = selectionQuote
+      .replace(/\r\n?/gu, "\n")
+      .split("\n")
+      .map((line) => `> ${line}`)
+      .join("\n");
+    const targetMessage = selection.message;
+    const wasNative = Boolean(selection.native);
+    setSelection(null);
+    if (wasNative) clearNativeSelection(targetMessage.id);
+    setReplyTarget(targetMessage);
+    setDraft((current) => {
+      const trimmed = current.trimEnd();
+      return trimmed ? `${trimmed}\n\n${quoted}\n\n` : `${quoted}\n\n`;
+    });
+    setReplyFocusVersion((version) => version + 1);
+    void haptics.selection();
+  }
+
+  function copySelection(): void {
+    if (!selection || !hasSelectionQuote) return;
+    const textToCopy = selectionQuote;
+    const messageId = selection.message.id;
+    const wasNative = Boolean(selection.native);
+    setSelection(null);
+    if (wasNative) clearNativeSelection(messageId);
+    void copyToClipboard(textToCopy, "mobile.chat.message.copyFailed", t);
   }
 
   const mounted = useRef(false);
@@ -1345,16 +1408,83 @@ export function ChatView({
         : undefined,
     [stillWorkingMessageIds, messageAliases],
   );
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  useEffect(() => {
+    if (!isAndroid || !isFocused || readOnly || voiceOpen) return;
+    const sub = DeviceEventEmitter.addListener(
+      "openbotTextSelection",
+      (event: { messageId?: string; text?: string; ended?: boolean }) => {
+        const messageId = event?.messageId;
+        if (!messageId) return;
+        if (nativeSelectionClearTimer.current) {
+          clearTimeout(nativeSelectionClearTimer.current);
+          nativeSelectionClearTimer.current = undefined;
+        }
+        if (event.ended) {
+          nativeSelectionClearTimer.current = setTimeout(() => {
+            nativeSelectionClearTimer.current = undefined;
+            const recentlyTouched = Date.now() - selectionTouchedAt.current < 500;
+            const keyboardOpen = Keyboard.isVisible();
+            setSelection((current) => {
+              if (!current?.native) return current;
+              if (current.locked || recentlyTouched || keyboardOpen) {
+                return current.locked ? current : { ...current, locked: true };
+              }
+              return null;
+            });
+          }, 180);
+          return;
+        }
+        const text = (event.text ?? "").trim();
+        if (!text) return;
+        const found = messagesRef.current.find(
+          (item): item is ChatBubbleMessage => item.kind === "message" && item.id === messageId,
+        );
+        if (!found) return;
+        setSelection((current) => {
+          if (current?.native && current.message.id === found.id && current.selected === text && !current.locked) {
+            return current;
+          }
+          return { message: found, shown: found.body, selected: text, native: true, locked: false };
+        });
+      },
+    );
+    return () => {
+      sub.remove();
+      if (nativeSelectionClearTimer.current) {
+        clearTimeout(nativeSelectionClearTimer.current);
+        nativeSelectionClearTimer.current = undefined;
+      }
+    };
+  }, [isFocused, readOnly, voiceOpen]);
   const selectText = useCallback((message: ChatBubbleMessage, shown: string) => {
     Keyboard.dismiss();
-    setSelection((current) => (current?.message.id === message.id ? null : { message, shown, selected: "" }));
+    setSelection((current) => (current?.message.id === message.id && !current.native ? null : { message, shown, selected: "" }));
   }, []);
   const changeSelection = useCallback(
     (selected: string) =>
-      setSelection((current) => (current && current.selected !== selected ? { ...current, selected } : current)),
+      setSelection((current) => {
+        if (!current || current.native) return current;
+        if (
+          isAndroid &&
+          !selected.trim() &&
+          current.selected.trim() &&
+          (Date.now() - selectionTouchedAt.current < 600 || Keyboard.isVisible())
+        ) {
+          return current;
+        }
+        return current.selected !== selected ? { ...current, selected } : current;
+      }),
     [],
   );
-  const dismissSelection = useCallback(() => setSelection(null), []);
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const dismissSelection = useCallback(() => {
+    const current = selectionRef.current;
+    if (current?.native) clearNativeSelection(current.message.id);
+    setSelection(null);
+  }, [clearNativeSelection]);
   useEffect(() => {
     if (!selection) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -1485,7 +1615,8 @@ export function ChatView({
                   unreadLineMessageIds={unreadLineMessageIds}
                   sendChannels={sendToChannel?.channels}
                   onSendToChannel={sendToChannel && !readOnly ? sendMessageToChannel : undefined}
-                  selectingMessageId={selection?.message.id ?? null}
+                  selectingMessageId={selection && !selection.native ? selection.message.id : null}
+                  clearingNativeSelectionId={clearingNativeSelectionId}
                   onSelectText={selectText}
                   onSelectionChange={changeSelection}
                   onDismissSelection={dismissSelection}
@@ -1515,6 +1646,7 @@ export function ChatView({
               </KeyboardGestureArea>
               <Animated.View
                 ref={motion.composerRef}
+                onTouchStart={selection ? touchSelectionArea : undefined}
                 style={[{ position: "absolute", left: 0, right: 0, bottom: 0 }, motion.composerStyle]}
                 pointerEvents="box-none"
                 onLayout={motion.onComposerLayout}
@@ -1656,10 +1788,15 @@ export function ChatView({
                 <ChatSelectionBar
                   visible={Boolean(selection) && !voiceOpen}
                   canSend={canSend}
+                  selectedText={selectionQuote}
+                  hasSelection={hasSelectionQuote}
                   liquidGlassAvailable={liquidGlassAvailable}
                   fallbackBackground={fieldBackground}
                   onAction={sendSelectionAction}
+                  onQuote={quoteSelection}
+                  onCopy={isAndroid ? copySelection : undefined}
                   onCancel={dismissSelection}
+                  onInteract={touchSelectionArea}
                 />
                 {notice ? (
                   <Typography.Paragraph
@@ -1723,7 +1860,9 @@ export function ChatView({
                       answersQuestion
                         ? t("mobile.chat.question.answerPlaceholder")
                         : selection
-                          ? t("mobile.chat.selection.describe")
+                          ? isAndroid
+                            ? "Ask about highlighted text..."
+                            : t("mobile.chat.selection.describe")
                           : undefined
                     }
                     bottomInset={insets.bottom}

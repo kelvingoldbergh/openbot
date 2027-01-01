@@ -11,6 +11,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { EASE_OUT } from "@/shared/lib/motion-values";
+import { isAndroid } from "@/shared/lib/platform";
 
 export function BlurReveal<T>({
   value,
@@ -74,6 +75,8 @@ export function BlurReveal<T>({
   const displayed = value ?? retained;
   if (displayed === null) return null;
 
+  const useBlur = !isAndroid && !reduceMotion;
+
   return (
     <Animated.View
       pointerEvents={interactive && visible ? "auto" : "none"}
@@ -81,18 +84,22 @@ export function BlurReveal<T>({
       importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
       style={contentStyle}
     >
-      <BlurTargetView ref={target}>{children(displayed)}</BlurTargetView>
-      {!reduceMotion ? (
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, blurStyle]}>
-          <BlurView
-            blurTarget={target}
-            blurMethod="dimezisBlurViewSdk31Plus"
-            intensity={16}
-            tint="systemUltraThinMaterial"
-            style={StyleSheet.absoluteFill}
-          />
-        </Animated.View>
-      ) : null}
+      {useBlur ? (
+        <>
+          <BlurTargetView ref={target}>{children(displayed)}</BlurTargetView>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, blurStyle]}>
+            <BlurView
+              blurTarget={target}
+              blurMethod="dimezisBlurViewSdk31Plus"
+              intensity={16}
+              tint="systemUltraThinMaterial"
+              style={StyleSheet.absoluteFill}
+            />
+          </Animated.View>
+        </>
+      ) : (
+        children(displayed)
+      )}
     </Animated.View>
   );
 }

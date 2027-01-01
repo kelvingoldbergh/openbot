@@ -315,6 +315,29 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     moveDrawer(false, finishClosing);
   }, [drawerOpenOnUI, finishClosing, moveDrawer]);
 
+  const snapCloseDrawer = useCallback(() => {
+    if (!drawerOpenOnUI.get() && drawerProgress.get() <= 0) return;
+    triggerDrawerHaptic();
+    drawerClosing.set(false);
+    closingForPage.set(false);
+    drawerOpenOnUI.set(false);
+    drawerShownOnUI.set(false);
+    drawerProgress.set(0);
+    pageExit.set(0);
+    commitDrawerState(false);
+    selectPendingServer();
+    releaseUpdates();
+  }, [
+    closingForPage,
+    commitDrawerState,
+    drawerClosing,
+    drawerOpenOnUI,
+    drawerProgress,
+    drawerShownOnUI,
+    pageExit,
+    selectPendingServer,
+  ]);
+
   useEffect(() => {
     if (session) return;
     pendingHref.current = null;
@@ -485,7 +508,12 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     (href: Href) => {
       if (pendingHref.current) return;
       if (chosenServer.get() !== null) return;
-      if (!drawerOpenOnUI.get() || reducedMotion || isAndroid) {
+      if (isAndroid) {
+        snapCloseDrawer();
+        navigate(href);
+        return;
+      }
+      if (!drawerOpenOnUI.get() || reducedMotion) {
         closeDrawer();
         navigate(href);
         return;
@@ -509,6 +537,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
       navigate,
       navigatePending,
       reducedMotion,
+      snapCloseDrawer,
     ],
   );
 

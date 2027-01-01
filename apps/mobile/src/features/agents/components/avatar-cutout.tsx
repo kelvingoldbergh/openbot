@@ -2,6 +2,7 @@ import MaskedView from "@react-native-masked-view/masked-view";
 import { createContext, type ReactNode, use, useCallback, useEffect, useId, useState } from "react";
 import { type LayoutChangeEvent, type LayoutRectangle, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { isAndroid } from "@/shared/lib/platform";
 
 const AVATAR_OVERFLOW = 0.15;
 
@@ -53,6 +54,14 @@ export function AvatarCutout({ size, children, badge }: { size: number; children
   const pad = Math.ceil(size * AVATAR_OVERFLOW);
   const box = size + pad * 2;
   const outline = `M0 0H${box}V${box}H0Z`;
+  if (isAndroid && !hole) {
+    return (
+      <AvatarHoleContext value={report}>
+        {children}
+        {badge}
+      </AvatarHoleContext>
+    );
+  }
   return (
     <AvatarHoleContext value={report}>
       <MaskedView

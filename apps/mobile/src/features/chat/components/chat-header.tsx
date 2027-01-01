@@ -317,6 +317,7 @@ export const ChatHeader = memo(function ChatHeader({
           accessibilityRole="button"
           accessibilityLabel={t("mobile.chat.header.info", { name: target.name })}
           hitSlop={8}
+          style={({ pressed }) => (pressed ? { opacity: 0.6 } : undefined)}
           onPress={() => {
             void haptics.impact("soft");
             if (target.kind === "channel")

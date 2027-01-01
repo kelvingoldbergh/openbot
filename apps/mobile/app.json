@@ -67,6 +67,7 @@
       "./plugins/with-android-customview",
       "./plugins/with-android-literal-font",
       "./plugins/with-android-activity-guards",
+      "./plugins/with-android-text-selection",
       "./plugins/with-android-optional-features",
       "./plugins/with-android-input-changes",
       "./plugins/with-android-window-display-metrics",

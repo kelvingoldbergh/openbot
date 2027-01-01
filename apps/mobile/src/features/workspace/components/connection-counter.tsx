@@ -127,7 +127,7 @@ function SvgBlurCounter({ value }: { value: string }) {
   );
 }
 
-const ANDROID_BLUR = Platform.OS === "android" && Number(Platform.Version) >= 31;
+const ANDROID_BLUR = false;
 
 function AndroidCounterLayer({
   value,
