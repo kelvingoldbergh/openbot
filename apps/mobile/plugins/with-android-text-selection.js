@@ -8,7 +8,6 @@ import android.util.Log
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
-import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
@@ -20,7 +19,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
   private var openbotSelectionHandler: Handler? = null
   private var openbotSelectionPoller: Runnable? = null
   private var openbotActiveFloatingMode: ActionMode? = null
-  private var openbotLastContentView: View? = null
+  private var openbotLastContentView: android.view.View? = null
 
   override fun onWindowStartingActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? {
     if (callback != null && type == ActionMode.TYPE_FLOATING) {
@@ -54,7 +53,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
             clearOpenBotTextSelection()
           }
 
-          override fun onGetContentRect(mode: ActionMode?, view: View?, outRect: Rect?) {
+          override fun onGetContentRect(mode: ActionMode?, view: android.view.View?, outRect: Rect?) {
             if (view != null) openbotLastContentView = view
             callback.onGetContentRect(mode, view, outRect)
             emitOpenBotTextSelection(view, "rect2")
@@ -143,9 +142,9 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     openbotSelectionPoller = null
   }
 
-  private fun findOpenBotMessageId(start: View?): String? {
+  private fun findOpenBotMessageId(start: android.view.View?): String? {
     var current: Any? = start
-    while (current is View) {
+    while (current is android.view.View) {
       val tag = current.getTag(com.facebook.react.R.id.view_tag_native_id) as? String
       if (tag != null && tag.startsWith("openbot-msg:")) {
         return tag.substring("openbot-msg:".length)
@@ -155,7 +154,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     return null
   }
 
-  private fun validSelectedTextView(view: View?): Pair<TextView, String>? {
+  private fun validSelectedTextView(view: android.view.View?): Pair<TextView, String>? {
     val tv = view as? TextView ?: return null
     if (tv is EditText) return null
     val start = tv.selectionStart
@@ -165,7 +164,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     return Pair(tv, messageId)
   }
 
-  private fun scanForSelectedTextView(root: View?): Pair<TextView, String>? {
+  private fun scanForSelectedTextView(root: android.view.View?): Pair<TextView, String>? {
     if (root == null) return null
     validSelectedTextView(root)?.let { return it }
     if (root is ViewGroup) {
@@ -176,7 +175,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
     return null
   }
 
-  private fun emitOpenBotTextSelection(view: View?, source: String) {
+  private fun emitOpenBotTextSelection(view: android.view.View?, source: String) {
     try {
       val match =
         validSelectedTextView(view)
@@ -186,7 +185,7 @@ const selectionMembers = `  private var openbotSelectionMessageId: String? = nul
         if (source != "poll") {
           var anyNativeId = false
           var c: Any? = view ?: window?.decorView?.findFocus()
-          while (c is View) {
+          while (c is android.view.View) {
             if (c.getTag(com.facebook.react.R.id.view_tag_native_id) != null) { anyNativeId = true; break }
             c = c.parent
           }

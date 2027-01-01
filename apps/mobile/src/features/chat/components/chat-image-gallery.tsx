@@ -240,7 +240,7 @@ export function ChatGalleryTile({
               recyclingKey={`${serverId}:${attachment.id}`}
               placeholder={thumbhashPlaceholder(attachment)}
               placeholderContentFit="cover"
-              transition={localUri ? 0 : 220}
+              transition={localUri || Platform.OS === "android" ? 0 : 220}
               contentFit="cover"
               accessible={false}
               style={FILL}
