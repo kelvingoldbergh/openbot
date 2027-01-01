@@ -35,7 +35,7 @@ import {
   toggleDecor,
 } from "./plush-felt";
 
-export const PLUSH_FPS = 60;
+export const PLUSH_FPS = 30;
 const LOOP_SECONDS = 4.5;
 const LOOP_FRAMES = Math.round(LOOP_SECONDS * PLUSH_FPS);
 const LIFE_SWING = 2.2;

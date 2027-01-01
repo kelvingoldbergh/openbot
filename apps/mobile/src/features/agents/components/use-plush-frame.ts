@@ -21,7 +21,7 @@ interface Playback {
   loop: boolean;
 }
 
-export function usePlushFrame(geometry: PlushGeometry, animate: boolean) {
+export function usePlushFrame(geometry: PlushGeometry, animate: boolean, onPlayingChange?: (playing: boolean) => void) {
   const still = useMemo(() => plushStillSequence(geometry), [geometry]);
   const playback = useSharedValue<Playback>({ frames: still.frames, index: 0, loop: false });
   const cursor = useSharedValue(0);
@@ -35,6 +35,9 @@ export function usePlushFrame(geometry: PlushGeometry, animate: boolean) {
   const shownCount = useSharedValue(0);
   const shownCountOnJs = useRef(0);
   const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    onPlayingChange?.(playing);
+  }, [onPlayingChange, playing]);
   const drawerShown = useAppDrawerShownOnUI();
 
   const show = useCallback(

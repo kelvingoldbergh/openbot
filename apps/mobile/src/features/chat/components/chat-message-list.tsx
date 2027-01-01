@@ -277,7 +277,7 @@ function estimatedRowSize(rows: VisibleMessage[], width: number, height: number)
     : ESTIMATED_ROW_SIZE;
 }
 
-const DRAW_SCREENS = 2;
+const DRAW_SCREENS = 1.5;
 const NEWEST_REPLY_ROWS = 12;
 const PRELOAD_ROWS = 16;
 const PRELOAD_CHARACTERS = 6000;
@@ -3801,7 +3801,7 @@ export const ChatMessageList = memo(function ChatMessageList({
         estimatedListSize={estimatedListSize}
         drawDistance={drawDistance}
         experimental_adaptiveRender={ADAPTIVE_RENDER}
-        experimental_hideItemsUntilMeasured
+        experimental_hideItemsUntilMeasured={!isAndroid}
         initialScrollAtEnd={!listPlaced && !initialScrollIndex}
         {...(listPlaced || !initialScrollIndex ? {} : { initialScrollIndex })}
         getOpeningEndInset={getOpeningEndInset}

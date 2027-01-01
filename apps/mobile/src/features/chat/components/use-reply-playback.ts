@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { perfMarks } from "@/features/screen-metrics/perf-marks";
+import { isAndroid } from "@/shared/lib/platform";
 import { REPLY_CATCH_UP_STEP_MS, replyCatchUpStep } from "../model/reply-catch-up";
 import type { createReplyReveal } from "../model/reply-reveal";
 import { REPLY_FLUSH_AFTER_MS, replyFlushes, replyWordDelay } from "../model/reply-reveal";
@@ -45,8 +46,8 @@ export function useReplyPlayback(plan: ReturnType<typeof createReplyReveal>, pla
   const unfinished = resumable(playback, plan.words.length);
   const [resumed, setResumed] = useState(false);
   const [flushedId, setFlushedId] = useState<string>();
-  const enabled = Boolean(playback?.enabled || (playback?.active && (unfinished || resumed)));
-  const held = !enabled && Boolean(playback?.paused) && unfinished;
+  const enabled = !isAndroid && Boolean(playback?.enabled || (playback?.active && (unfinished || resumed)));
+  const held = !isAndroid && !enabled && Boolean(playback?.paused) && unfinished;
   const [visible, setVisible] = useState(() =>
     playback
       ? enabled || held

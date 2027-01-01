@@ -668,7 +668,19 @@ function AuthenticatedStack() {
         <Stack.Screen name="turn-thinking" options={formSheet([0.85])} />
         <Stack.Screen name="subagent" options={formSheet([0.85])} />
         <Stack.Screen name="memory-changes" options={formSheet([0.85])} />
-        <Stack.Screen name="settings" options={formSheet([0.85])} />
+        <Stack.Screen
+          name="settings"
+          options={
+            isAndroid
+              ? {
+                  presentation: "card",
+                  animation: "fade_from_bottom",
+                  headerShown: false,
+                  contentStyle: { backgroundColor: sheetBackground },
+                }
+              : formSheet([0.85])
+          }
+        />
       </Stack>
     </>
   );

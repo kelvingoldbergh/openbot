@@ -28,7 +28,7 @@ import type { ChatTarget } from "../model/chat-target";
 import type { ChatMotion } from "./use-chat-motion";
 
 const PULL_DEAD_ZONE = isIOS ? 37 : 56;
-const PULL_DISTANCE = 48;
+const PULL_DISTANCE = isAndroid ? 80 : 48;
 const ANDROID_BAND = 320;
 const ANDROID_BAND_FACTOR = 0.95;
 const ANDROID_START = PixelRatio.roundToNearestPixel(8);
@@ -65,7 +65,20 @@ export function useChatEndPull({
   }, [enabled, on]);
   const openAction = useRef(onOpen);
   openAction.current = onOpen;
-  const open = useCallback(() => openAction.current(), []);
+  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (openTimer.current) clearTimeout(openTimer.current); }, []);
+  const open = useCallback(() => {
+    if (isAndroid) {
+      if (openTimer.current) clearTimeout(openTimer.current);
+      openTimer.current = setTimeout(() => {
+        openTimer.current = null;
+        progress.set(0);
+        openAction.current();
+      }, 120);
+      return;
+    }
+    openAction.current();
+  }, [progress]);
   const touchedPress = useRef<(() => void) | null>(null);
   const setTouchedPress = useCallback((press: (() => void) | null) => {
     touchedPress.current = press;
@@ -97,7 +110,7 @@ export function useChatEndPull({
     endOffset.set(null);
     if (opening) {
       scheduleOnRN(open);
-      progress.set(0);
+      if (!isAndroid) progress.set(0);
     } else if (progress.get() > 0) progress.set(withTiming(0, RESET));
   }, [armed, on, open, progress, endOffset]);
 

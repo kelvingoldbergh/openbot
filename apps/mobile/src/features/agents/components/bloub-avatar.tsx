@@ -412,10 +412,11 @@ function PlushCanvas({
   const drawn = size * PLUSH_BODY_SCALE;
   const geometry = useMemo(() => plushGeometry(seed, mood, thinkingDots, size), [seed, mood, thinkingDots, size]);
   const art = usePlushArt(geometry.shape, avatarHeadColor(seed, hue, color), pixels);
-  const frame = usePlushFrame(geometry, animate && art !== null);
+  const [framesPlaying, setFramesPlaying] = useState(false);
+  const frame = usePlushFrame(geometry, animate && art !== null, setFramesPlaying);
   const picture = useDerivedValue(() => recordPlush(frame.get(), art, drawn, saturation.get()));
   useEffect(() => {
-    if (!art) return;
+    if (!art || (animate && !framesPlaying)) return;
     let frame2 = 0;
     const frame1 = requestAnimationFrame(() => {
       frame2 = requestAnimationFrame(() => onReady());
@@ -424,7 +425,7 @@ function PlushCanvas({
       cancelAnimationFrame(frame1);
       if (frame2) cancelAnimationFrame(frame2);
     };
-  }, [art, onReady]);
+  }, [animate, art, framesPlaying, onReady]);
   if (!art) return null;
   return (
     <Canvas accessibilityElementsHidden accessible={false} pointerEvents="none" style={{ width: drawn, height: drawn }}>
