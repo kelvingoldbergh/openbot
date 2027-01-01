@@ -3,7 +3,7 @@ name: Build Fork Android APK
 on:
   push:
     branches:
-      - fix-android-system-font
+      - my-android-fixes
     paths:
       - apps/mobile/**
       - .github/workflows/build-fork-apk.yml
