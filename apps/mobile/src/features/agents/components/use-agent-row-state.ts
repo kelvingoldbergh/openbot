@@ -2,6 +2,7 @@ import { useAgentOpenThread } from "@/features/agents/components/use-waiting-thr
 import { useActivityOutsideChannels } from "@/features/channels/components/use-channel-requests";
 import {
   agentListWaitReason,
+  useAgentBackgroundWork,
   useAgentListUnreadCount,
   useAgentListUnreadThreadCount,
   useAgentRowActivity,
@@ -11,6 +12,7 @@ import { agentActivityMood } from "@/features/workspace/model/agent-activity";
 
 export function useAgentRowState(agent: MobileAgent) {
   const activity = useActivityOutsideChannels(agent, useAgentRowActivity(agent.id));
+  const backgroundWork = useAgentBackgroundWork(agent.id);
   const unreadCount = useAgentListUnreadCount(agent.id);
   const unreadThreads = useAgentListUnreadThreadCount(agent.id);
   const { taskId: openThreadTaskId, unreadInThreads } = useAgentOpenThread(agent, activity, unreadCount, unreadThreads);
@@ -18,6 +20,7 @@ export function useAgentRowState(agent: MobileAgent) {
     activity,
     waitReason: agentListWaitReason(activity),
     mood: agentActivityMood(activity),
+    backgroundWork,
     unreadThreads,
     unreadTotal: unreadCount + unreadThreads,
     openThreadTaskId,

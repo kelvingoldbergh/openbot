@@ -78,7 +78,24 @@ function useAgentActivityKey(agentId: string): string {
 export function useAgentMood(agentId: string): AvatarMood {
   const mood = agentActivityMood(rowActivityOfKey(useAgentActivityKey(agentId)));
   const listed = useListedAsWorking(agentId);
-  return mood === "idle" && listed ? "working" : mood;
+  const backgroundWork = useAgentBackgroundWork(agentId);
+  if (mood !== "idle") return mood;
+  if (listed) return "working";
+  return backgroundWork ? "waiting" : "idle";
+}
+
+export function useAgentBackgroundWork(agentId: string): boolean {
+  const liveState = useMobileWorkspaceSelector(selectLiveState);
+  const online = useMobileWorkspaceSelector((workspace) => showsOnline(workspace.activeServer));
+  const serverId = useMobileWorkspaceSelector((workspace) => workspace.activeServer.id);
+  const subscribe = useLiveAgentSubscription(liveState, "backgroundWorkByServer", agentId);
+  const select = useCallback(
+    () =>
+      online &&
+      (liveState.get().backgroundWorkByServer[serverId]?.some((work) => work.agentId === agentId) ?? false),
+    [liveState, online, serverId, agentId],
+  );
+  return useSyncExternalStore(subscribe, select);
 }
 
 function useListedAsWorking(agentId: string): boolean {
@@ -273,7 +290,7 @@ export function useChannelTurns(serverId: string): readonly AgentRuntimeChannelT
 
 export function useWaitsForBackgroundWork(serverId: string, agentId: string, taskId: string | null): boolean {
   const liveState = useMobileWorkspaceSelector(selectLiveState);
-  const subscribe = useLiveKeySubscription(liveState, "backgroundWorkByServer");
+  const subscribe = useLiveAgentSubscription(liveState, "backgroundWorkByServer", agentId);
   const select = useCallback(
     () =>
       liveState

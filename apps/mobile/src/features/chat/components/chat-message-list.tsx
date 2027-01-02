@@ -3652,7 +3652,7 @@ export const ChatMessageList = memo(function ChatMessageList({
       tailMessage.body.trim().length > 0 &&
       (turnIdForHide === null || tailMessage.turnId === turnIdForHide) &&
       (!activity?.agentId || !tailMessage.speaker || tailMessage.speaker.id === activity.agentId);
-    if (isAndroid && (replying || tailIsReply) && activity?.phase !== "waiting" && !silentLabel) return null;
+    if (isAndroid && working && (replying || tailIsReply) && activity?.phase !== "waiting" && !silentLabel) return null;
     const label = working ? activityLabel : t("mobile.chat.activity.backgroundWork");
     const mood = working ? agentActivityMood(activity) : "waiting";
     const pressTarget = turnId

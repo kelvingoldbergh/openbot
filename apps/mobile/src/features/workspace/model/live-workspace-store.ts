@@ -46,6 +46,7 @@ export interface LiveWorkspaceState {
 export type LiveAgentKey =
   | "activityByServer"
   | "workingAgentIdsByServer"
+  | "backgroundWorkByServer"
   | "threadWaitsByServer"
   | "unreadAgentIds"
   | "unreadCounts"
@@ -88,6 +89,31 @@ function changedWaitAgents(
   for (const agentId of after.keys()) if (!before.has(agentId)) into.add(agentId);
 }
 
+function changedBackgroundWorkAgents(
+  previous: MobileBackgroundWork | undefined,
+  next: MobileBackgroundWork | undefined,
+  into: Set<string>,
+) {
+  if (previous === next) return;
+  const before = new Map<string, string[]>();
+  const after = new Map<string, string[]>();
+  for (const work of previous ?? []) {
+    const list = before.get(work.agentId);
+    if (list) list.push(work.taskId ?? "");
+    else before.set(work.agentId, [work.taskId ?? ""]);
+  }
+  for (const work of next ?? []) {
+    const list = after.get(work.agentId);
+    if (list) list.push(work.taskId ?? "");
+    else after.set(work.agentId, [work.taskId ?? ""]);
+  }
+  for (const [agentId, tasks] of before) {
+    const kept = after.get(agentId);
+    if (!kept || kept.length !== tasks.length || kept.some((task, index) => task !== tasks[index])) into.add(agentId);
+  }
+  for (const agentId of after.keys()) if (!before.has(agentId)) into.add(agentId);
+}
+
 function changedListedAgents(
   previous: readonly string[] | undefined,
   next: readonly string[] | undefined,
@@ -116,6 +142,8 @@ function changedLiveAgentIds(key: LiveAgentKey, before: LiveWorkspaceState, afte
     changedServerAgents(before.activityByServer, after.activityByServer, changedRecordKeys, changed);
   else if (key === "workingAgentIdsByServer")
     changedServerAgents(before.workingAgentIdsByServer, after.workingAgentIdsByServer, changedListedAgents, changed);
+  else if (key === "backgroundWorkByServer")
+    changedServerAgents(before.backgroundWorkByServer, after.backgroundWorkByServer, changedBackgroundWorkAgents, changed);
   else if (key === "threadWaitsByServer")
     changedServerAgents(before.threadWaitsByServer, after.threadWaitsByServer, changedWaitAgents, changed);
   else if (key === "unreadAgentIds") changedListedAgents(before.unreadAgentIds, after.unreadAgentIds, changed);
@@ -128,6 +156,7 @@ function isAgentKey(key: keyof LiveWorkspaceState): key is LiveAgentKey {
   return (
     key === "activityByServer" ||
     key === "workingAgentIdsByServer" ||
+    key === "backgroundWorkByServer" ||
     key === "threadWaitsByServer" ||
     key === "unreadAgentIds" ||
     key === "unreadCounts" ||

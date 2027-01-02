@@ -8,7 +8,7 @@ import { AgentAndroidMenu, AgentContextMenuLink } from "@/features/agents/compon
 import { AgentPinSwipeRow } from "@/features/agents/components/agent-pin-swipe-row";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, AgentWaitChip, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
-import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
+import { AgentWorkingBadge, AgentBackgroundWorkBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { AgentDragPreview, useChatDrag, useHoldMenu } from "@/features/agents/components/chat-drag";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
@@ -101,7 +101,8 @@ const AgentRowBody = memo(function AgentRowBody({
   const folderPinned = useChatFolderPinMark(agent.serverId, "agent", agent.id);
   const primary = usePrimaryAgentId(agent.serverId) === agent.id;
   const agentChatPreview = useAgentChatPreview(agent);
-  const { waitReason, mood, unreadThreads, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
+  const { waitReason, mood, backgroundWork, unreadThreads, unreadTotal, openThreadTaskId, unreadInThreads } =
+    useAgentRowState(agent);
   const lastMessage = useMemo(() => markdownPreviewText(agent.preview), [agent.preview]);
   const previewLine = unreadInThreads ? t("mobile.agent.list.unreadThreads", { count: unreadThreads }) : lastMessage;
   const opensMainChat = !openThreadTaskId;
@@ -126,6 +127,8 @@ const AgentRowBody = memo(function AgentRowBody({
     <AgentWaitBadge reason={waitReason} />
   ) : mood === "working" ? (
     <AgentWorkingBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} still={dormant} />
+  ) : backgroundWork ? (
+    <AgentBackgroundWorkBadge avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : unreadTotal > 0 ? (
     <AgentUnreadBadge count={unreadTotal} avatarSize={CHAT_ROW_AVATAR_SIZE} ringColor={background} />
   ) : null;
@@ -162,7 +165,14 @@ const AgentRowBody = memo(function AgentRowBody({
     <ChatLinkPressable
       chatId={openThreadTaskId ?? agent.id}
       accessibilityLabel={[
-        agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads),
+        agentListStateLabel(
+          t,
+          openLabel,
+          waitReason,
+          unreadTotal,
+          unreadInThreads,
+          !waitReason && mood !== "working" && backgroundWork,
+        ),
         ...(folderPinned ? [t("mobile.agent.pin.pinnedInFolder")] : []),
         ...(primary ? [t("followUps.primary")] : []),
       ].join(", ")}

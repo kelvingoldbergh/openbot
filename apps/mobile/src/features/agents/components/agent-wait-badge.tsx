@@ -36,8 +36,10 @@ export function agentListStateLabel(
   waitReason: MobileAgentWaitReason | undefined,
   unreadCount: number,
   unreadInThreads = false,
+  backgroundWork = false,
 ): string {
   if (waitReason) return t("mobile.agent.list.withState", { label, state: t(AGENT_WAIT_STATE[waitReason]) });
+  if (backgroundWork) return t("mobile.agent.list.withState", { label, state: t("mobile.chat.activity.backgroundWork") });
   if (unreadCount > 0) {
     const state = t(unreadInThreads ? "mobile.agent.list.unreadThreads" : "mobile.agent.list.unread", {
       count: unreadCount,

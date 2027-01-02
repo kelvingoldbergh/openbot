@@ -10,7 +10,7 @@ import { type AgentListRevealState, AgentListRowReveal } from "@/features/agents
 import { pinnedTileEntering, pinnedTileExiting, usePinMotion } from "@/features/agents/components/agent-pin-motion";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
-import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
+import { AgentBackgroundWorkBadge, AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { AvatarCutout } from "@/features/agents/components/avatar-cutout";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import {
@@ -128,7 +128,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
     preview: <AgentDragPreview agent={agent} />,
   }));
   const holdMenu = useHoldMenu(drag, () => setMenuKey((key) => key + 1));
-  const { waitReason, mood, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
+  const { waitReason, mood, backgroundWork, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
   const asleep = useChatRowsAsleep();
   const openHref = agentOpenHref(agent, openThreadTaskId);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
@@ -149,7 +149,14 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
   const openLabel = agent.title.trim()
     ? t("mobile.agent.list.openPinnedWithTitle", { name: agent.name, title: agent.title.trim() })
     : t("mobile.agent.list.openPinned", { name: agent.name });
-  const stateLabel = agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads);
+  const stateLabel = agentListStateLabel(
+    t,
+    openLabel,
+    waitReason,
+    unreadTotal,
+    unreadInThreads,
+    !waitReason && mood !== "working" && backgroundWork,
+  );
   const trigger = (
     <ChatLinkPressable
       chatId={openThreadTaskId ?? agent.id}
@@ -171,6 +178,8 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
               <AgentWaitBadge reason={waitReason} size={22} />
             ) : mood === "working" ? (
               <AgentWorkingBadge avatarSize={PINNED_AVATAR_SIZE} still={asleep} />
+            ) : backgroundWork ? (
+              <AgentBackgroundWorkBadge avatarSize={PINNED_AVATAR_SIZE} />
             ) : unreadTotal > 0 ? (
               <AgentUnreadBadge count={unreadTotal} avatarSize={PINNED_AVATAR_SIZE} />
             ) : null

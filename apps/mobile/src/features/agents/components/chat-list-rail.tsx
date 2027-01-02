@@ -5,7 +5,7 @@ import { FlatList, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AgentUnreadBadge } from "@/features/agents/components/agent-unread-badge";
 import { AgentWaitBadge, agentListStateLabel } from "@/features/agents/components/agent-wait-badge";
-import { AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
+import { AgentBackgroundWorkBadge, AgentWorkingBadge } from "@/features/agents/components/agent-working-badge";
 import { BloubAvatar } from "@/features/agents/components/bloub-avatar";
 import { ChatLinkPressable } from "@/features/agents/components/chat-link-pressable";
 import { useChatRowBackground } from "@/features/agents/components/chat-list-pane-context";
@@ -79,7 +79,7 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
   const { t } = useText();
   const background = useChatRowBackground(agent.id);
   const openLabel = t("mobile.agent.list.open", { name: agent.name });
-  const { waitReason, mood, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
+  const { waitReason, mood, backgroundWork, unreadTotal, openThreadTaskId, unreadInThreads } = useAgentRowState(agent);
   const prefetchChat = useAgentChatPrefetch(agent.id, agent.serverId, !openThreadTaskId);
   return (
     <Link href={agentOpenHref(agent, openThreadTaskId)} asChild>
@@ -87,7 +87,14 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
         chatId={openThreadTaskId ?? agent.id}
         onOpen={prefetchChat}
         accessibilityRole="button"
-        accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}
+        accessibilityLabel={agentListStateLabel(
+          t,
+          openLabel,
+          waitReason,
+          unreadTotal,
+          unreadInThreads,
+          !waitReason && mood !== "working" && backgroundWork,
+        )}
         className="size-14 items-center justify-center rounded-2xl"
         style={{ backgroundColor: background, borderCurve: "continuous" }}
       >
@@ -108,6 +115,8 @@ const RailAgent = memo(function RailAgent({ agent }: { agent: MobileAgent }) {
             <AgentWaitBadge reason={waitReason} size={16} />
           ) : mood === "working" ? (
             <AgentWorkingBadge avatarSize={AVATAR_SIZE} ringColor={background} />
+          ) : backgroundWork ? (
+            <AgentBackgroundWorkBadge avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : unreadTotal > 0 ? (
             <AgentUnreadBadge count={unreadTotal} avatarSize={AVATAR_SIZE} ringColor={background} />
           ) : null}

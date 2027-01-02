@@ -27,7 +27,7 @@ import { useText } from "@/shared/lib/text";
 import { MIRROR_IN_RTL } from "@/shared/lib/text-direction";
 import { typeScale } from "@/shared/lib/type-scale";
 import { useVerticalBarShown } from "@/shared/lib/vertical-bar";
-import { ArrowLeft, Ellipsis, Trash2 as Trash } from "@/shared/ui/icons";
+import { ArrowLeft, Ellipsis, Hourglass, Trash2 as Trash } from "@/shared/ui/icons";
 import type { ChatTarget } from "../model/chat-target";
 
 const TITLE_PILL_MAX_WIDTH = 200;
@@ -42,6 +42,7 @@ interface ChatHeaderProps {
   chatBackground?: string;
   onBack: () => void;
   needsAction?: boolean;
+  backgroundWork?: boolean;
   channelBrowser?: { agentId: string; agentIds: readonly string[]; tabId?: string } | null;
   title?: string;
   kicker?: string;
@@ -60,6 +61,7 @@ export const ChatHeader = memo(function ChatHeader({
   chatBackground,
   onBack,
   needsAction = false,
+  backgroundWork = false,
   channelBrowser = null,
   title,
   kicker,
@@ -76,7 +78,7 @@ export const ChatHeader = memo(function ChatHeader({
   const verticalBar = useVerticalBarShown();
   const barTop = useBarTop();
   const splitShown = useSplitLayout() !== null;
-  const warning = useThemeColor("warning");
+  const [warning, mutedColor] = useThemeColor(["warning", "muted"]);
   const disconnected = useMobileWorkspaceSelector(
     (current) => !current.servers.some((server) => server.id === target.serverId && showsOnline(server)),
   );
@@ -154,7 +156,7 @@ export const ChatHeader = memo(function ChatHeader({
       />
     );
   const identity =
-    threadSubtitle === null ? (
+    threadSubtitle === null && !backgroundWork ? (
       <>
         {picture}
         <Typography.Paragraph
@@ -175,9 +177,11 @@ export const ChatHeader = memo(function ChatHeader({
           <View className="min-w-0 flex-row items-center gap-1.5">
             {unreadThreadsShown ? (
               <View className="size-2 rounded-full" style={{ backgroundColor: threadMenu?.color }} />
+            ) : backgroundWork ? (
+              <Hourglass size={11} color={String(mutedColor)} strokeWidth={2} />
             ) : null}
             <Typography.Paragraph className="min-w-0 shrink text-muted" numberOfLines={1} style={typeScale.small}>
-              {threadSubtitle}
+              {threadSubtitle ?? t("mobile.chat.activity.backgroundWork")}
             </Typography.Paragraph>
           </View>
         </View>

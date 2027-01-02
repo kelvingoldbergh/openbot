@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { useThemeColor } from "heroui-native/hooks";
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { Easing, type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useCSSVariable } from "uniwind";
 import ballLilac from "@/assets/plush/ball-lilac.webp";
@@ -9,6 +9,7 @@ import ballPink from "@/assets/plush/ball-pink.webp";
 import { useAvatarHole } from "@/features/agents/components/avatar-cutout";
 import { useLoopingMotionPreference } from "@/shared/lib/motion";
 import { createRestingClock, useRestingClock } from "@/shared/lib/resting-clock";
+import { Hourglass } from "@/shared/ui/icons";
 
 const BALLS = [
   { source: ballLilac, delay: 0 },
@@ -127,6 +128,53 @@ export function AgentWorkingBadge({
         {BALLS.map(({ source, delay }) => (
           <HoppingBall key={delay} source={source} delay={delay} size={ball} hop={scale * HOP} clock={clock} />
         ))}
+      </View>
+    </View>
+  );
+}
+
+export function AgentBackgroundWorkBadge({
+  avatarSize,
+  ringColor,
+}: {
+  avatarSize: number;
+  ringColor?: string;
+}) {
+  const [background] = useThemeColor(["background"]);
+  const [surface, border, iconColor] = useCSSVariable([
+    "--openbot-bg-surface",
+    "--openbot-border-strong",
+    "--openbot-text-secondary",
+  ]);
+  const scale = Math.min(avatarSize, LARGEST_BADGE_AVATAR);
+  const size = Math.round(scale * (18 / DESKTOP_AVATAR));
+  const ring = Math.round(scale * RING);
+  const offset = Math.round(scale * (1 / DESKTOP_AVATAR)) - ring;
+  const iconSize = Math.max(10, Math.round(size * 0.56));
+  const reportHole = useAvatarHole();
+  return (
+    <View
+      pointerEvents="none"
+      className="absolute rounded-full"
+      onLayout={reportHole}
+      style={{
+        right: offset,
+        bottom: offset,
+        padding: ring,
+        backgroundColor: reportHole ? "transparent" : (ringColor ?? String(background)),
+      }}
+    >
+      <View
+        className="items-center justify-center rounded-full"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: String(surface),
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: String(border),
+        }}
+      >
+        <Hourglass color={String(iconColor)} size={iconSize} strokeWidth={2.1} />
       </View>
     </View>
   );

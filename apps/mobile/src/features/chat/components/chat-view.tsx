@@ -1520,6 +1520,7 @@ export function ChatView({
               <ChatHeader
                 target={target}
                 needsAction={needsAction && !readOnly}
+                backgroundWork={target.kind === "agent" && waitsForBackgroundWork && serverOnline && !activity && !activeTurnId}
                 channelBrowser={readOnly ? null : channelBrowser}
                 fallbackBackground={fieldBackground}
                 foreground={foreground}

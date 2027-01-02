@@ -942,6 +942,7 @@ function AgentTaskChat({
           target={target}
           kicker={target.name}
           title={isDraft ? t("mobile.chat.threads.new") : (task?.title ?? "")}
+          backgroundWork={waitsForBackgroundWork && online && !activity && !activeTurnId}
           threadMenu={threadMenu}
           actionsMenu={actionsMenu}
           fallbackBackground={fieldBackground}
