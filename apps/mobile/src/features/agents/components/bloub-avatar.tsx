@@ -183,7 +183,7 @@ const PlushAvatar = memo(function PlushAvatar({
         seed: shown.seed,
         hue: shown.hue,
         color: shown.color,
-        mood: "thinking",
+        mood: "working",
         thinkingDots,
         size,
         pixels,
