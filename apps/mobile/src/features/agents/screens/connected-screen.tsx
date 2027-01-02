@@ -8,7 +8,7 @@ import {
 } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { GlassView } from "expo-glass-effect";
-import { type Href, router, Stack, useIsFocused } from "expo-router";
+import { type Href, router, Stack } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -101,7 +101,7 @@ import { ChannelListRow } from "@/features/channels/components/channel-list";
 import { useChannelRequests } from "@/features/channels/components/use-channel-requests";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
-import { useWarmChatActive } from "@/features/chat/components/warm-chat-host";
+import { useChatIsFocused } from "@/features/chat/components/chat-active-context";
 import { LowPowerBlock, LowPowerSpacer, useLowPowerBanner } from "@/features/low-power/components/low-power-banner";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
@@ -146,7 +146,6 @@ import { SplitPaneLayers, useColumnWidth, useSplitLayout } from "@/shared/compon
 import { AndroidBlurTarget } from "@/shared/components/android-header-blur";
 import { useAppLoadingOverlay, useScreenLoadingLabel } from "@/shared/components/app-loading-overlay";
 import { CornerSafeArea } from "@/shared/components/corner-safe-area";
-import { ElementSlot, useElementSlot } from "@/shared/components/element-slot";
 import { LargeTitleBar, useLargeTitleScroll } from "@/shared/components/large-title";
 import { type MenuAction, MenuView } from "@/shared/components/menu-view";
 import { LoadFailedView, RetryLine } from "@/shared/components/states/state-views";
@@ -591,13 +590,13 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const { hold: orderHold, items } = useListOrderHold(sortedItems, listDrag);
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
-  const focused = useIsFocused();
+  const focused = useChatIsFocused();
   const homeCard = useHomeCard();
   const cardBackground = String(useThemeColor("background"));
   const [stageHeight, setStageHeight] = useState(0);
   const cardEdge = useSharedValue(-1);
   const cardServer = useSharedValue("");
-  const scroll = useLargeTitleScroll(pane ? { headerHeight: barTop + PANE_BAR_HEIGHT } : undefined);
+  const scroll = useLargeTitleScroll(pane || isAndroid ? { headerHeight: barTop + PANE_BAR_HEIGHT } : undefined);
   const { headerHeight } = scroll;
   const search = useHomeSearch();
   const searchBarOffset = Math.max(0, headerHeight - insets.top);
@@ -977,7 +976,10 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     </HeaderIconButton>
   );
   const headerLeading = (
-    <View className={pane ? "min-w-0 flex-1 flex-row items-center gap-2" : "flex-row items-center gap-2"}>
+    <View
+      pointerEvents="box-none"
+      className={pane || isAndroid ? "min-w-0 flex-1 flex-row items-center gap-2" : "flex-row items-center gap-2"}
+    >
       {openServersButton}
       <ConnectionHeaderStatus server={hasSelectedServer ? activeServer : undefined} fill={pane} />
     </View>
@@ -1021,24 +1023,19 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     </View>
   );
 
-  const leadingSlot = useElementSlot(headerLeading);
-  const trailingSlot = useElementSlot(headerTrailing);
-  const renderHeaderLeading = useCallback(() => <ElementSlot slot={leadingSlot} />, [leadingSlot]);
-  const renderHeaderTrailing = useCallback(() => <ElementSlot slot={trailingSlot} />, [trailingSlot]);
-  const headerActionsShown = isAndroid && headerActions && !search.open;
   const onboardingShown = onboarding.active;
-  const warmChatOpen = useWarmChatActive();
   const screenOptions = useMemo(
-    () => ({
-      headerShown: !onboardingShown && !warmChatOpen,
-      headerLeft: headerActionsShown && !warmChatOpen ? renderHeaderLeading : undefined,
-      headerRight: headerActionsShown && !warmChatOpen ? renderHeaderTrailing : undefined,
-      headerTintColor: foreground,
-      headerTransparent: true,
-      scrollEdgeEffects: { top: "hidden" as const },
-      title: "",
-    }),
-    [onboardingShown, warmChatOpen, headerActionsShown, renderHeaderLeading, renderHeaderTrailing, foreground],
+    () =>
+      isAndroid
+        ? { headerShown: false, title: "" }
+        : {
+            headerShown: !onboardingShown,
+            headerTintColor: foreground,
+            headerTransparent: true,
+            scrollEdgeEffects: { top: "hidden" as const },
+            title: "",
+          },
+    [onboardingShown, foreground],
   );
 
   const railTree = pane ? (
@@ -1364,7 +1361,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         </Animated.View>
       ) : null}
 
-      {pane ? (
+      {pane || isAndroid ? (
         headerActions && !search.open ? (
           <CornerSafeArea
             cornerAdaptation="horizontal"
@@ -1375,8 +1372,8 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
                 className="flex-1 flex-row items-center justify-between gap-2"
                 pointerEvents="box-none"
                 style={{
-                  paddingLeft: barInsets.left + (isIOS ? 16 : 4),
-                  paddingRight: barInsets.right + (isIOS ? 16 : 4),
+                  paddingLeft: barInsets.left + (isIOS || !pane ? 16 : 4),
+                  paddingRight: barInsets.right + (isIOS || !pane ? 16 : 4),
                 }}
               >
                 {headerLeading}
