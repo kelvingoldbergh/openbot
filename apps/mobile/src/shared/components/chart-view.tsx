@@ -1,6 +1,7 @@
 import type { ChatChartType } from "@openbot/contracts/chat-chart";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, View } from "react-native";
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { WebView } from "react-native-webview";
 import { useUniwind } from "uniwind";
 import { useText } from "@/shared/lib/text";
@@ -82,6 +83,12 @@ export function ChartView({
   }, [ready, chartId]);
 
   const failed = phase === "unavailable";
+  const opacity = useSharedValue(ANDROID ? 0 : 1);
+  useEffect(() => {
+    if (!ANDROID) return;
+    opacity.set(phase === "shown" ? withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) }) : 0);
+  }, [phase, opacity]);
+  const fadeStyle = useAnimatedStyle(() => ({ flex: 1, opacity: opacity.get() }));
   return (
     <View>
       {failed ? unavailable : null}
@@ -93,55 +100,57 @@ export function ChartView({
         accessibilityElementsHidden={failed}
         importantForAccessibility={failed ? "no-hide-descendants" : "auto"}
       >
-        <WebView
-          key={restarts}
-          ref={webView}
-          source={{ html: CHART_VIEW_DOCUMENT, baseUrl: PAGE_ADDRESS }}
-          originWhitelist={["*"]}
-          incognito={!ANDROID}
-          domStorageEnabled={false}
-          thirdPartyCookiesEnabled={false}
-          allowsLinkPreview={false}
-          allowsBackForwardNavigationGestures={false}
-          contentInsetAdjustmentBehavior="never"
-          scrollEnabled={false}
-          bounces={false}
-          overScrollMode="never"
-          nestedScrollEnabled={scroll}
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          setBuiltInZoomControls={false}
-          textZoom={100}
-          onMessage={(event) => {
-            const message = event.nativeEvent.data;
-            const measured = HEIGHT_MESSAGE.exec(message)?.[1];
-            if (measured) setContentHeight(Number(measured));
-            else if (message === "ready") setReady(true);
-            else if (message === "shown") {
-              restarted.current = false;
-              setPhase("shown");
-            } else if (message === "pinned") clearChartTooltips(chartId);
-            else if (message === "unavailable") setPhase("unavailable");
-          }}
-          onContentProcessDidTerminate={() => {
-            setReady(false);
-            setPhase("loading");
-            webView.current?.reload();
-          }}
-          onRenderProcessGone={() => {
-            setReady(false);
-            if (restarted.current) return setPhase("unavailable");
-            restarted.current = true;
-            setPhase("loading");
-            setRestarts((count) => count + 1);
-          }}
-          onShouldStartLoadWithRequest={(request) =>
-            request.url === PAGE_ADDRESS || request.url.startsWith(`${PAGE_ADDRESS}#`)
-          }
-          onOpenWindow={() => undefined}
-          style={{ flex: 1, backgroundColor: "transparent", opacity: phase === "shown" ? 1 : 0 }}
-          containerStyle={{ backgroundColor: "transparent" }}
-        />
+        <Animated.View style={ANDROID ? fadeStyle : { flex: 1 }}>
+          <WebView
+            key={restarts}
+            ref={webView}
+            source={{ html: CHART_VIEW_DOCUMENT, baseUrl: PAGE_ADDRESS }}
+            originWhitelist={["*"]}
+            incognito={!ANDROID}
+            domStorageEnabled={false}
+            thirdPartyCookiesEnabled={false}
+            allowsLinkPreview={false}
+            allowsBackForwardNavigationGestures={false}
+            contentInsetAdjustmentBehavior="never"
+            scrollEnabled={false}
+            bounces={false}
+            overScrollMode="never"
+            nestedScrollEnabled={scroll}
+            showsHorizontalScrollIndicator={false}
+            showsVerticalScrollIndicator={false}
+            setBuiltInZoomControls={false}
+            textZoom={100}
+            onMessage={(event) => {
+              const message = event.nativeEvent.data;
+              const measured = HEIGHT_MESSAGE.exec(message)?.[1];
+              if (measured) setContentHeight(Number(measured));
+              else if (message === "ready") setReady(true);
+              else if (message === "shown") {
+                restarted.current = false;
+                setPhase("shown");
+              } else if (message === "pinned") clearChartTooltips(chartId);
+              else if (message === "unavailable") setPhase("unavailable");
+            }}
+            onContentProcessDidTerminate={() => {
+              setReady(false);
+              setPhase("loading");
+              webView.current?.reload();
+            }}
+            onRenderProcessGone={() => {
+              setReady(false);
+              if (restarted.current) return setPhase("unavailable");
+              restarted.current = true;
+              setPhase("loading");
+              setRestarts((count) => count + 1);
+            }}
+            onShouldStartLoadWithRequest={(request) =>
+              request.url === PAGE_ADDRESS || request.url.startsWith(`${PAGE_ADDRESS}#`)
+            }
+            onOpenWindow={() => undefined}
+            style={{ flex: 1, backgroundColor: "transparent", opacity: ANDROID || phase === "shown" ? 1 : 0 }}
+            containerStyle={{ backgroundColor: "transparent" }}
+          />
+        </Animated.View>
       </View>
     </View>
   );

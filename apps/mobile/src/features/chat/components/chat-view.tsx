@@ -5,7 +5,8 @@ import { markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { serializeSelectionInstruction } from "@openbot/contracts/selection-instruction";
 import { useQueryClient } from "@tanstack/react-query";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { router, useIsFocused } from "expo-router";
+import { router } from "expo-router";
+import { useChatIsFocused } from "./chat-active-context";
 import { Spinner, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { type ReactNode, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -343,12 +344,6 @@ export function ChatView({
   onPullPastEnd = null,
 }: ChatViewProps) {
   const { t, errorMessage } = useText();
-  const [listReady, setListReady] = useState(!isAndroid);
-  useEffect(() => {
-    if (listReady) return;
-    const frame = requestAnimationFrame(() => setListReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [listReady]);
   const workspace = useMobileWorkspaceReader();
   const browserViewAvailable = useMobileWorkspaceSelector(
     (current) => current.browserViewSupport(target.serverId).view,
@@ -381,7 +376,7 @@ export function ChatView({
     if (!agentId) return null;
     return { agentId, agentIds: memberIds, ...(request ? { tabId: request.tabId } : {}) };
   }, [target, chatBrowserRequests, channelLeadAgentId]);
-  const isFocused = useIsFocused();
+  const isFocused = useChatIsFocused();
   const shownHere = useRef({ focused: isFocused, targetId: target.id });
   shownHere.current = { focused: isFocused, targetId: target.id };
   const stillShown = useCallback(
@@ -1493,13 +1488,13 @@ export function ChatView({
     setSelection(null);
   }, [clearNativeSelection]);
   useEffect(() => {
-    if (!selection) return;
+    if (!selection || !isFocused) return;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       dismissSelection();
       return true;
     });
     return () => sub.remove();
-  }, [selection, dismissSelection]);
+  }, [selection, isFocused, dismissSelection]);
   const listUpload = useMemo(
     () =>
       sendingMessage && sendingUpload && !sendingToQueue
@@ -1548,7 +1543,6 @@ export function ChatView({
                 />
               ) : null}
               <KeyboardGestureArea style={{ flex: 1 }} interpolator="ios" enableSwipeToDismiss>
-                {listReady ? (
                 <ChatMessageList
                   bubbleSurface={chatBackground}
                   swipeGesture={target.kind === "agent" ? swipeForwardGesture : undefined}
@@ -1651,9 +1645,6 @@ export function ChatView({
                   upload={listUpload}
                   outboxStatuses={outboxStatuses}
                 />
-                ) : (
-                  <View style={{ flex: 1 }} />
-                )}
               </KeyboardGestureArea>
               <Animated.View
                 ref={motion.composerRef}

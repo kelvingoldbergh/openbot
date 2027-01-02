@@ -2,7 +2,8 @@ import { rankAgentMentions } from "@openbot/contracts/agent-mention-rank";
 import { EVERYONE_MENTION } from "@openbot/contracts/chat-tag-references";
 import { foldSearchText } from "@openbot/contracts/search-text";
 import { GlassView } from "expo-glass-effect";
-import { router, useIsFocused } from "expo-router";
+import { router } from "expo-router";
+import { useChatIsFocused } from "./chat-active-context";
 import type { NativeStackNavigationProp } from "expo-router/native-stack";
 import { type ParamListBase, useNavigation, usePreventRemove } from "expo-router/react-navigation";
 import { Button, Spinner, Typography } from "heroui-native";
@@ -324,7 +325,7 @@ export const ChatComposer = memo(function ChatComposer({
   };
   const hasDraft = Boolean(withoutInlinePrediction(draft, shownPrediction).trim()) || files.length > 0;
   const inputRef = useRef<TextInputInstance>(null);
-  const isFocused = useIsFocused();
+  const isFocused = useChatIsFocused();
   const latestTextRef = useRef(draft);
   const [sendGate] = useState(() => createComposerSendGate(isIOS));
   const [sentText] = useState(createSentTextFilter);

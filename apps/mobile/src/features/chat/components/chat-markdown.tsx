@@ -1425,8 +1425,20 @@ function ChatChart({
   const isAndroidChart = Platform.OS === "android";
   const chartHeight = mobileChartHeight(spec);
   const minChartWidth = mobileChartMinWidth(spec);
+  const [androidChartMounted, setAndroidChartMounted] = useState(!isAndroidChart);
+  useEffect(() => {
+    if (!isAndroidChart || androidChartMounted || !settled || !shown) return;
+    let idle: number | undefined;
+    const timer = setTimeout(() => {
+      idle = requestIdleCallback(() => setAndroidChartMounted(true));
+    }, 450);
+    return () => {
+      clearTimeout(timer);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, [isAndroidChart, androidChartMounted, settled, shown]);
   const chartContent =
-    settled && shown ? (
+    settled && shown && androidChartMounted ? (
       <ChartView
         source={source}
         title={title}
@@ -1439,6 +1451,29 @@ function ChatChart({
           </>
         }
       />
+    ) : isAndroidChart ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        onPress={() => setAndroidChartMounted(true)}
+        style={{
+          height: chartHeight,
+          borderRadius: 12,
+          backgroundColor: "rgba(128, 128, 128, 0.08)",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text
+          style={{
+            color: tone?.muted ?? headerText,
+            fontSize: 13,
+            opacity: 0.75,
+          }}
+        >
+          Loading chart…
+        </Text>
+      </Pressable>
     ) : (
       <View style={{ height: chartHeight }} />
     );

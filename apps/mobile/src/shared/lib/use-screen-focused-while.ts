@@ -1,8 +1,10 @@
 import { useNavigation } from "expo-router";
-import { useCallback, useRef, useSyncExternalStore } from "react";
+import { useCallback, useContext, useRef, useSyncExternalStore } from "react";
+import { ChatActiveContext } from "@/features/chat/components/chat-active-context";
 
 export function useScreenFocusedWhile(enabled: boolean): boolean {
   const navigation = useNavigation();
+  const chatActive = useContext(ChatActiveContext);
   const focused = useRef(true);
   const subscribe = useCallback(
     (notify: () => void) => {
@@ -21,5 +23,6 @@ export function useScreenFocusedWhile(enabled: boolean): boolean {
     },
     [enabled, navigation],
   );
-  return useSyncExternalStore(subscribe, () => !enabled || focused.current);
+  const navFocused = useSyncExternalStore(subscribe, () => !enabled || focused.current);
+  return chatActive === null ? navFocused : chatActive && navFocused;
 }

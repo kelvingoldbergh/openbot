@@ -1,6 +1,7 @@
 import { itemTypeCountsAsUnread } from "@openbot/contracts/conversation-read";
 import type { ConversationMessage, RespondToPromptInput } from "@openbot/contracts/ipc";
-import { router, useIsFocused } from "expo-router";
+import { router } from "expo-router";
+import { useChatHeldHidden, useChatIsFocused } from "./chat-active-context";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAgentSteers } from "@/features/agents/model/use-agent-steers";
 import { showFailureAlert } from "@/features/analytics/failure-reports";
@@ -108,7 +109,10 @@ export function MobileChatView({
     const item = current.servers.find((candidate) => candidate.id === agent.serverId);
     return showsOnline(item) && current.canMarkUnreadFrom(agent.serverId);
   });
-  const isFocused = useIsFocused();
+  const isFocused = useChatIsFocused();
+  const heldHidden = useChatHeldHidden();
+  const heldHiddenRef = useRef(heldHidden);
+  heldHiddenRef.current = heldHidden;
   const foreground = useAppForeground();
   const viewingChat = useRef(false);
   viewingChat.current = isFocused && foreground;
@@ -122,12 +126,13 @@ export function MobileChatView({
   const subscribe = useCallback(
     (notify: () => void) =>
       conversationStore.subscribe(agent.id, () => {
-        if (!covered.current) notify();
+        if (!covered.current && !heldHiddenRef.current) notify();
       }),
     [agent.id, conversationStore, covered],
   );
   const snapshot = useCallback(() => {
-    if (!covered.current || !shownConversation.current) shownConversation.current = conversationStore.get(agent.id);
+    if ((!covered.current && !heldHiddenRef.current) || !shownConversation.current)
+      shownConversation.current = conversationStore.get(agent.id);
     return shownConversation.current;
   }, [agent.id, conversationStore, covered]);
   const stopTurn = useCallback(

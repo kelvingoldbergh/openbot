@@ -10,7 +10,7 @@ import { drawFlat, drawFlatEyes, flatGeometryKey, flatRestFrame, flatUnit } from
 import { loadPlushArt } from "./plush-assets";
 import { drawPlush } from "./plush-draw";
 import { VIEW_BOX } from "./plush-felt";
-import { plushGeometry, plushRestEyes, plushRestFrame } from "./plush-frames";
+import { plushCenteredRestFrame, plushGeometry, plushRestEyes, plushRestFrame } from "./plush-frames";
 
 export const PLUSH_STYLE = "plush-4";
 const FOLDER = "plush-avatars-v1";
@@ -18,7 +18,7 @@ const MAX_FILES = 400;
 const EVICT_EVERY = 50;
 const EXPORTED_AVATAR_SIZE = 44;
 
-export type AvatarPart = "body" | "eyes";
+export type AvatarPart = "body" | "eyes" | "head" | "eyes-layer" | "decor";
 
 export interface PlushPictureSpec {
   seed: string;
@@ -70,8 +70,33 @@ export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string
       }
     } else if (geometry && art) {
       const frame = plushRestFrame(geometry);
-      if (part === "eyes") focusEyes(canvas, plushRestEyes(geometry), pixels, pixels / VIEW_BOX);
-      drawPlush(canvas, part === "body" ? { ...frame, eyes: [] } : frame, art, pixels, saturation, part !== "eyes");
+      if (part === "eyes") {
+        focusEyes(canvas, plushRestEyes(geometry), pixels, pixels / VIEW_BOX);
+        drawPlush(canvas, frame, art, pixels, saturation, false);
+      } else if (part === "head") {
+        drawPlush(
+          canvas,
+          { ...frame, eyes: [], dots: [], notif: null, zs: [] },
+          art,
+          pixels,
+          saturation,
+          true,
+        );
+      } else if (part === "eyes-layer") {
+        const centered = plushCenteredRestFrame(geometry);
+        drawPlush(
+          canvas,
+          { ...centered, dots: [], notif: null, zs: [] },
+          art,
+          pixels,
+          saturation,
+          false,
+        );
+      } else if (part === "decor") {
+        drawPlush(canvas, { ...frame, eyes: [] }, art, pixels, saturation, false);
+      } else {
+        drawPlush(canvas, part === "body" ? { ...frame, eyes: [] } : frame, art, pixels, saturation, true);
+      }
     }
     surface.flush();
     snapshot = surface.makeImageSnapshot();

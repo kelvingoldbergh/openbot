@@ -26,6 +26,7 @@ import { PINNED_AVATAR_SIZE, PrimaryAgentMark } from "@/features/agents/componen
 import { useChatRowsAsleep } from "@/features/agents/components/chat-row-activation";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
 import { useAgentRowState } from "@/features/agents/components/use-agent-row-state";
+import { openWarmChat } from "@/features/chat/components/warm-chat-host";
 import { agentOpenHref } from "@/features/agents/components/use-waiting-thread";
 import { usePrimaryAgentId } from "@/features/servers/model/use-primary-agent";
 import { useAgentRecord } from "@/features/workspace/components/use-agent-record";
@@ -136,6 +137,10 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
     agentChatPreview.onPress?.();
     prefetchChat();
   }, [agentChatPreview.onPress, prefetchChat]);
+  const handleWarmOpen = useCallback(() => {
+    handleOpen();
+    openWarmChat(agent.id, agent.serverId);
+  }, [handleOpen, agent.id, agent.serverId]);
   const handlePressOut = useCallback(() => {
     agentChatPreview.onPressOut?.();
     holdMenu.onPressOut();
@@ -152,7 +157,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
       onPressIn={openThreadTaskId ? undefined : agentChatPreview.onPressIn}
-      onOpen={handleOpen}
+      onOpen={isAndroid && !openThreadTaskId ? handleWarmOpen : handleOpen}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}
       onPressOut={handlePressOut}
@@ -205,9 +210,13 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
       <ChatDragArea drag={drag} fill>
         {isAndroid ? (
           <View className="w-full">
-            <Link href={openHref} asChild>
-              <Link.Trigger>{trigger}</Link.Trigger>
-            </Link>
+            {!openThreadTaskId ? (
+              trigger
+            ) : (
+              <Link href={openHref} asChild>
+                <Link.Trigger>{trigger}</Link.Trigger>
+              </Link>
+            )}
             {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={() => setMenuKey(0)} /> : null}
           </View>
         ) : (

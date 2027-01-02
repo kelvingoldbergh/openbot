@@ -16,6 +16,7 @@ import { useBrowserLandscape } from "@/features/browser/components/use-browser-l
 import { openChannelThread } from "@/features/channels/components/use-channel-threads";
 import { AudioWaveformHost } from "@/features/chat/components/audio-waveform-host";
 import { MermaidRendererHost } from "@/features/chat/components/mermaid-renderer-host";
+import { isWarmChatShowing, openWarmChat } from "@/features/chat/components/warm-chat-host";
 import { OutboxProvider } from "@/features/chat/context/outbox-context";
 import { QueuedMessagesProvider } from "@/features/chat/context/queued-messages-context";
 import {
@@ -273,7 +274,7 @@ function AuthenticatedStack() {
   );
   const showsChat = useCallback(
     (agentId: string, serverId: string | null = null) =>
-      showsAgent(agentId, serverId) && shown.current?.taskId === null,
+      isWarmChatShowing(agentId, serverId) || (showsAgent(agentId, serverId) && shown.current?.taskId === null),
     [showsAgent],
   );
   const showChat = useCallback(
@@ -282,9 +283,10 @@ function AuthenticatedStack() {
       if (agentId !== null && showsChat(agentId, serverId)) return;
       if (router.canDismiss()) router.dismissAll();
       if (agentId === null) return;
+      if (isAndroid && !splitShown && openWarmChat(agentId, serverId)) return;
       router.push({ pathname: "/chat/[agentId]", params: serverId ? { agentId, serverId } : { agentId } });
     },
-    [closeDrawer, showsChat],
+    [closeDrawer, showsChat, splitShown],
   );
   const showThread = useCallback(
     ({ serverId, agentId, taskId }: SideThreadDestination) => {

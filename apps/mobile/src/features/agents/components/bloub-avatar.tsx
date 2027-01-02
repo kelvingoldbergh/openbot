@@ -7,6 +7,7 @@ import { useThemeColor } from "heroui-native/hooks";
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, StyleSheet, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   convertToRGBA,
   type DerivedValue,
   Easing,
@@ -174,27 +175,56 @@ const PlushAvatar = memo(function PlushAvatar({
   const saturation = useDerivedValue(() => appearance.get().saturation);
   const drawn = size * PLUSH_BODY_SCALE;
   const pixels = plushPixels(drawn, PixelRatio.get());
+  const isFlat = avatarStyleForSeed(shown.seed) === "flat";
+  const androidLayered =
+    isAndroid && !isFlat && mood !== "asleep" && mood !== "failed" && !disconnected;
+  const hasDecor =
+    androidLayered &&
+    ((thinkingDots && (mood === "working" || mood === "connecting")) || mood === "waiting");
+  const baseLayerKey = `${shown.seed}|${shown.hue ?? ""}|${shown.color ?? ""}|${mood}|${thinkingDots ? 1 : 0}|${size}|${pixels}`;
+  const [loadedHeadKey, setLoadedHeadKey] = useState<string | null>(null);
+  const [loadedEyesKey, setLoadedEyesKey] = useState<string | null>(null);
+  const [loadedDecorKey, setLoadedDecorKey] = useState<string | null>(null);
+  const handleHeadLoaded = useCallback(() => setLoadedHeadKey(baseLayerKey), [baseLayerKey]);
+  const handleEyesLoaded = useCallback(() => setLoadedEyesKey(baseLayerKey), [baseLayerKey]);
+  const handleDecorLoaded = useCallback(() => setLoadedDecorKey(baseLayerKey), [baseLayerKey]);
+  const layersReady =
+    androidLayered &&
+    loadedHeadKey === baseLayerKey &&
+    loadedEyesKey === baseLayerKey &&
+    (!hasDecor || loadedDecorKey === baseLayerKey);
   useEffect(() => {
-    if (!isAndroid || disconnected || mood !== "idle") return;
+    if (!isAndroid || disconnected || isFlat) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       if (cancelled) return;
-      void loadPlushPicture({
+      const baseSpec = {
         seed: shown.seed,
         hue: shown.hue,
         color: shown.color,
-        mood: "working",
         thinkingDots,
         size,
         pixels,
         saturation: 1,
-      });
+      };
+      if (mood === "idle") {
+        void loadPlushPicture({ ...baseSpec, mood: "idle", part: "head" });
+        void loadPlushPicture({ ...baseSpec, mood: "idle", part: "eyes-layer" });
+        void loadPlushPicture({ ...baseSpec, mood: "working" });
+        void loadPlushPicture({ ...baseSpec, mood: "working", part: "head" });
+        void loadPlushPicture({ ...baseSpec, mood: "working", part: "eyes-layer" });
+        if (thinkingDots) void loadPlushPicture({ ...baseSpec, mood: "working", part: "decor" });
+      } else if (mood === "working" || mood === "connecting" || mood === "waiting") {
+        void loadPlushPicture({ ...baseSpec, mood, part: "head" });
+        void loadPlushPicture({ ...baseSpec, mood, part: "eyes-layer" });
+        if (thinkingDots || mood === "waiting") void loadPlushPicture({ ...baseSpec, mood, part: "decor" });
+      }
     }, 350);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [disconnected, mood, pixels, shown.color, shown.hue, shown.seed, size, thinkingDots]);
+  }, [disconnected, isFlat, mood, pixels, shown.color, shown.hue, shown.seed, size, thinkingDots]);
   const picture = (
     <PlushPicture
       seed={shown.seed}
@@ -208,6 +238,14 @@ const PlushAvatar = memo(function PlushAvatar({
       onDisplay={settling ? showStill : undefined}
     />
   );
+  const eyeMode: EyeMotionMode =
+    mood === "working" || mood === "connecting"
+      ? "thinking"
+      : mood === "waiting"
+        ? "notify"
+        : mood === "idle" || mood === "responded"
+          ? "idle"
+          : "none";
   return (
     <Animated.View pointerEvents="none" style={[{ width: size, height: size }, appearanceStyle]}>
       <Animated.View
@@ -216,7 +254,7 @@ const PlushAvatar = memo(function PlushAvatar({
           popStyle,
         ]}
       >
-        {avatarStyleForSeed(shown.seed) === "flat" ? (
+        {isFlat ? (
           <FlatBreath amount={animate ? avatarMoodPresentation(mood).breathe : 0} size={drawn}>
             {picture}
           </FlatBreath>
@@ -226,26 +264,85 @@ const PlushAvatar = memo(function PlushAvatar({
             keepMotion={wantsMotion}
             busy={avatarMoodIsBusy(mood)}
             waiting={mood === "waiting"}
+            eyeMode={androidLayered ? eyeMode : "none"}
             size={drawn}
           >
-            {settling || !live || !canvasReady ? <View style={StyleSheet.absoluteFill}>{picture}</View> : null}
-            {live ? (
-              <View style={[StyleSheet.absoluteFill, !canvasReady && { opacity: 0 }]}>
-                <PlushCanvas
-                  seed={shown.seed}
-                  hue={shown.hue}
-                  color={shown.color}
-                  mood={mood}
-                  thinkingDots={thinkingDots}
-                  size={size}
-                  pixels={pixels}
-                  animate={animate}
-                  wantsMotion={wantsMotion}
-                  saturation={saturation}
-                  onReady={handleCanvasReady}
-                />
-              </View>
-            ) : null}
+            {({ eyeStyle, decorStyle }) => (
+              <>
+                {settling || !live || !canvasReady ? (
+                  <View style={[StyleSheet.absoluteFill, layersReady && { opacity: 0 }]}>{picture}</View>
+                ) : null}
+                {androidLayered ? (
+                  <View style={[StyleSheet.absoluteFill, !layersReady && { opacity: 0 }]}>
+                    <PlushPicture
+                      seed={shown.seed}
+                      hue={shown.hue}
+                      color={shown.color}
+                      mood={mood}
+                      thinkingDots={thinkingDots}
+                      size={size}
+                      pixels={pixels}
+                      saturation={1}
+                      part="head"
+                      onImageLoad={handleHeadLoaded}
+                    />
+                    <Animated.View
+                      style={[
+                        StyleSheet.absoluteFill,
+                        { transformOrigin: "50% 48%" },
+                        eyeStyle,
+                      ]}
+                    >
+                      <PlushPicture
+                        seed={shown.seed}
+                        hue={shown.hue}
+                        color={shown.color}
+                        mood={mood}
+                        thinkingDots={thinkingDots}
+                        size={size}
+                        pixels={pixels}
+                        saturation={1}
+                        part="eyes-layer"
+                        onImageLoad={handleEyesLoaded}
+                      />
+                    </Animated.View>
+                    {hasDecor ? (
+                      <Animated.View style={[StyleSheet.absoluteFill, decorStyle]}>
+                        <PlushPicture
+                          seed={shown.seed}
+                          hue={shown.hue}
+                          color={shown.color}
+                          mood={mood}
+                          thinkingDots={thinkingDots}
+                          size={size}
+                          pixels={pixels}
+                          saturation={1}
+                          part="decor"
+                          onImageLoad={handleDecorLoaded}
+                        />
+                      </Animated.View>
+                    ) : null}
+                  </View>
+                ) : null}
+                {live ? (
+                  <View style={[StyleSheet.absoluteFill, !canvasReady && { opacity: 0 }]}>
+                    <PlushCanvas
+                      seed={shown.seed}
+                      hue={shown.hue}
+                      color={shown.color}
+                      mood={mood}
+                      thinkingDots={thinkingDots}
+                      size={size}
+                      pixels={pixels}
+                      animate={animate}
+                      wantsMotion={wantsMotion}
+                      saturation={saturation}
+                      onReady={handleCanvasReady}
+                    />
+                  </View>
+                ) : null}
+              </>
+            )}
           </PlushMotion>
         )}
       </Animated.View>
@@ -257,12 +354,19 @@ const BREATH_MS = 1300;
 const PLUSH_BOB_MS = 720;
 const PLUSH_TILT_MS = 1280;
 const PLUSH_IDLE_MS = 1800;
+const PLUSH_LOOK_LOOP_MS = 4500;
+const BLINK_PERIOD_IDLE_MS = 3600;
+const BLINK_PERIOD_BUSY_MS = 4200;
+const BLINK_DURATION_MS = 170;
+
+type EyeMotionMode = "idle" | "thinking" | "notify" | "none";
 
 function PlushMotion({
   active,
   keepMotion = active,
   busy,
   waiting = false,
+  eyeMode = "none",
   size,
   children,
 }: {
@@ -270,15 +374,32 @@ function PlushMotion({
   keepMotion?: boolean;
   busy: boolean;
   waiting?: boolean;
+  eyeMode?: EyeMotionMode;
   size: number;
-  children: ReactNode;
+  children: (styles: {
+    eyeStyle: ReturnType<typeof useAnimatedStyle>;
+    decorStyle: ReturnType<typeof useAnimatedStyle>;
+  }) => ReactNode;
 }) {
   const bobY = useSharedValue(0);
   const tilt = useSharedValue(0);
   const squash = useSharedValue(0);
+  const eyeX = useSharedValue(0);
+  const eyeY = useSharedValue(0);
+  const eyeScaleX = useSharedValue(1);
+  const eyeScaleY = useSharedValue(1);
+  const decorOpacity = useSharedValue(1);
   const strength = useSharedValue(0);
   const phaseMs = useSharedValue(0);
-  const wasActive = useRef(false);
+  const busyValue = useSharedValue(busy);
+  const waitingValue = useSharedValue(waiting);
+  const eyeModeValue = useSharedValue<EyeMotionMode>(eyeMode);
+  useEffect(() => {
+    busyValue.set(busy);
+    waitingValue.set(waiting);
+    eyeModeValue.set(eyeMode);
+  }, [busy, waiting, eyeMode, busyValue, waitingValue, eyeModeValue]);
+  const wasKeepMotion = useRef(false);
   const drawerShown = useAppDrawerShownOnUI();
   const appActive = useAppActive();
   const motionClock = useFrameCallback(({ timeSincePreviousFrame }) => {
@@ -287,10 +408,14 @@ function PlushMotion({
     const nextMs = phaseMs.get() + dt;
     phaseMs.set(nextMs);
     const s = strength.get();
+    const smooth = Math.min(1, dt / 90);
+    const isBusy = busyValue.get();
+    const isWaiting = waitingValue.get();
+    const currentEyeMode = eyeModeValue.get();
     let targetBob: number;
     let targetTilt: number;
     let targetSquash: number;
-    if (busy) {
+    if (isBusy) {
       const lift = Math.max(2, size * 0.065);
       const bobPhase = ((nextMs % PLUSH_BOB_MS) / PLUSH_BOB_MS) * Math.PI * 2;
       const tiltPeriod = PLUSH_TILT_MS * 2;
@@ -298,7 +423,7 @@ function PlushMotion({
       targetBob = -lift * (1 - Math.cos(bobPhase)) * 0.5;
       targetTilt = 4.5 * Math.sin(tiltPhase);
       targetSquash = (1 - Math.cos(bobPhase)) * 0.5;
-    } else if (waiting) {
+    } else if (isWaiting) {
       const waitLift = Math.max(1.2, size * 0.04);
       const bobPhase = ((nextMs % 3000) / 3000) * Math.PI * 2;
       const tiltPhase = ((nextMs % 3800) / 3800) * Math.PI * 2;
@@ -313,25 +438,85 @@ function PlushMotion({
       targetTilt = 0;
       targetSquash = (1 - Math.cos(bobPhase)) * 0.2;
     }
-    bobY.set(targetBob * s);
-    tilt.set(targetTilt * s);
-    squash.set(targetSquash * s);
+    bobY.set(bobY.get() + (targetBob * s - bobY.get()) * smooth);
+    tilt.set(tilt.get() + (targetTilt * s - tilt.get()) * smooth);
+    squash.set(squash.get() + (targetSquash * s - squash.get()) * smooth);
+
+    if (currentEyeMode !== "none") {
+      const lookPhase = ((nextMs % PLUSH_LOOK_LOOP_MS) / PLUSH_LOOK_LOOP_MS) * Math.PI * 2;
+      const sinLook = Math.sin(lookPhase);
+      let targetEyeX = 0;
+      let targetEyeY = 0;
+      let blinkPeriod = BLINK_PERIOD_IDLE_MS;
+      if (currentEyeMode === "thinking") {
+        targetEyeX = size * 0.105 * sinLook;
+        targetEyeY = size * (-0.045 + 0.028 * Math.cos(lookPhase * 2));
+        blinkPeriod = BLINK_PERIOD_BUSY_MS;
+      } else if (currentEyeMode === "notify") {
+        targetEyeX = size * 0.075 * sinLook;
+        targetEyeY = size * (-0.02 + 0.02 * Math.cos(lookPhase * 2));
+        blinkPeriod = BLINK_PERIOD_IDLE_MS;
+      } else {
+        targetEyeX = size * 0.058 * sinLook;
+        targetEyeY = size * 0.02 * Math.sin(lookPhase * 2);
+      }
+      const targetScaleX = 1 - 0.08 * Math.abs(sinLook) * s;
+      const blinkOffset = nextMs % blinkPeriod;
+      const inBlink = nextMs > 900 && blinkOffset > blinkPeriod - BLINK_DURATION_MS;
+      let targetScaleY = 1;
+      if (inBlink) {
+        const bp = (blinkOffset - (blinkPeriod - BLINK_DURATION_MS)) / BLINK_DURATION_MS;
+        targetScaleY = 0.08 + 0.92 * Math.abs(Math.cos(bp * Math.PI));
+      }
+      eyeX.set(eyeX.get() + (targetEyeX * s - eyeX.get()) * smooth);
+      eyeY.set(eyeY.get() + (targetEyeY * s - eyeY.get()) * smooth);
+      eyeScaleX.set(eyeScaleX.get() + (targetScaleX - eyeScaleX.get()) * smooth);
+      eyeScaleY.set(inBlink ? targetScaleY : eyeScaleY.get() + (1 - eyeScaleY.get()) * Math.min(1, dt / 60));
+      decorOpacity.set(
+        currentEyeMode === "thinking"
+          ? 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(((nextMs % 1200) / 1200) * Math.PI * 2))
+          : 1,
+      );
+    }
   }, false);
   useEffect(() => {
     const running = active && appActive;
-    if (running && !wasActive.current) {
-      phaseMs.set(0);
+    if (running) {
+      if (!wasKeepMotion.current) {
+        phaseMs.set(0);
+        strength.set(0);
+      }
       strength.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
-    } else if (!running && !keepMotion) {
+    } else if (!keepMotion) {
       strength.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
       bobY.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
       tilt.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
       squash.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      eyeX.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      eyeY.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      eyeScaleX.set(withTiming(1, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      eyeScaleY.set(withTiming(1, { duration: 180, easing: Easing.inOut(Easing.sin) }));
+      decorOpacity.set(withTiming(1, { duration: 240 }));
     }
-    wasActive.current = running;
+    wasKeepMotion.current = keepMotion;
     motionClock.setActive(running);
     return () => motionClock.setActive(false);
-  }, [active, keepMotion, appActive, motionClock, phaseMs, strength, bobY, tilt, squash]);
+  }, [
+    active,
+    keepMotion,
+    appActive,
+    motionClock,
+    phaseMs,
+    strength,
+    bobY,
+    tilt,
+    squash,
+    eyeX,
+    eyeY,
+    eyeScaleX,
+    eyeScaleY,
+    decorOpacity,
+  ]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },
@@ -340,13 +525,25 @@ function PlushMotion({
       { scaleY: 1 + squash.get() * 0.04 },
     ],
   }));
-  return <Animated.View style={[{ width: size, height: size }, style]}>{children}</Animated.View>;
+  const eyeStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: eyeX.get() },
+      { translateY: eyeY.get() },
+      { scaleX: eyeScaleX.get() },
+      { scaleY: eyeScaleY.get() },
+    ],
+  }));
+  const decorStyle = useAnimatedStyle(() => ({
+    opacity: decorOpacity.get(),
+  }));
+  return <Animated.View style={[{ width: size, height: size }, style]}>{children({ eyeStyle, decorStyle })}</Animated.View>;
 }
 
 function FlatBreath({ amount, size, children }: { amount: number; size: number; children: ReactNode }) {
   const scale = useSharedValue(1);
+  const appActive = useAppActive();
   useEffect(() => {
-    if (amount <= 0) {
+    if (amount <= 0 || !appActive) {
       scale.set(withTiming(1, { duration: 300 }));
       return;
     }
@@ -357,7 +554,8 @@ function FlatBreath({ amount, size, children }: { amount: number; size: number; 
         withRepeat(withTiming(1 + amount, { duration: BREATH_MS, easing }), -1, true),
       ),
     );
-  }, [amount, scale]);
+    return () => cancelAnimation(scale);
+  }, [amount, appActive, scale]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return <Animated.View style={[{ width: size, height: size }, style]}>{children}</Animated.View>;
 }
@@ -523,12 +721,14 @@ function PlushPicture({
   crossfade = false,
   keepsLast = false,
   onDisplay,
+  onImageLoad,
 }: PlushPictureSpec & {
   size: number;
   tint?: string;
   crossfade?: boolean;
   keepsLast?: boolean;
   onDisplay?: () => void;
+  onImageLoad?: () => void;
 }) {
   const spec = { seed, hue, color, mood, thinkingDots, size, pixels, saturation, part };
   const drawn = usePlushPicture(spec);
@@ -538,6 +738,10 @@ function PlushPicture({
   const last = useRef<{ identity: string; uri: string; tint: string | undefined } | null>(null);
   if (drawn) last.current = { identity, uri: drawn, tint };
   const shown = keepsLast || last.current?.identity === identity ? last.current : null;
+  const handleLoad = () => {
+    onLoad();
+    onImageLoad?.();
+  };
   return (
     <Image
       key={reloads}
@@ -547,7 +751,7 @@ function PlushPicture({
       cachePolicy="memory"
       tintColor={shown?.tint}
       transition={crossfade ? 150 : 0}
-      onLoad={onLoad}
+      onLoad={handleLoad}
       onError={drawn ? onError : undefined}
       onDisplay={onDisplay}
       style={{ width: side, height: side }}

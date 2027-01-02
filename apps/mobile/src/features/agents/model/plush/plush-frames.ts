@@ -170,6 +170,24 @@ export function plushRestFrame(geometry: PlushGeometry): PlushFrame {
   return rest(geometry).frame;
 }
 
+export function plushCenteredRestFrame(geometry: PlushGeometry): PlushFrame {
+  const key = `centered:${geometry.key}`;
+  const cached = restFrames.get(key);
+  if (cached) return cached.frame;
+  const engine = new BotEngine(100, engineState(geometry.state), geometry.radii, geometry.face);
+  engine.setLook({ yaw: 0, pitch: 0, mix: 0, spin: 0, wander: 0 }, 0, 1 / PLUSH_FPS);
+  const sampled = engine.sample(SETTLED);
+  const eyes = sampled.eyes.map(eyeSample);
+  const dots = geometry.state === "thinking" ? SHOWN_DECOR : NO_DECOR;
+  const zs = geometry.state === "asleep" ? SHOWN_DECOR : NO_DECOR;
+  const frame = plushFrame(sampled, eyes, dots, zs, 0);
+  const source: FrameSource = { eyes, t: 0, dots, zs };
+  const oldest = restFrames.keys().next().value;
+  if (restFrames.size >= MAX_CACHED_REST_FRAMES && oldest !== undefined) restFrames.delete(oldest);
+  restFrames.set(key, { frame, source, still: { frames: [frame], sources: [source] } });
+  return frame;
+}
+
 export function plushRestEyes(geometry: PlushGeometry): PlushEyeSample[] {
   return rest(geometry).source.eyes;
 }

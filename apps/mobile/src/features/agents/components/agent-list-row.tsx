@@ -21,6 +21,7 @@ import {
   ChatRowTime,
 } from "@/features/agents/components/chat-row";
 import { useChatRowDormant } from "@/features/agents/components/chat-row-activation";
+import { openWarmChat } from "@/features/chat/components/warm-chat-host";
 import { useAgentChatPrefetch } from "@/features/agents/components/use-agent-chat-prefetch";
 import { useAgentRowState } from "@/features/agents/components/use-agent-row-state";
 import { useChatFolderPinMark } from "@/features/agents/components/use-chat-folder-pin";
@@ -148,6 +149,10 @@ const AgentRowBody = memo(function AgentRowBody({
     agentChatPreview.onPress?.();
     prefetchChat();
   }, [agentChatPreview.onPress, prefetchChat]);
+  const handleWarmOpen = useCallback(() => {
+    handleOpen();
+    openWarmChat(agent.id, agent.serverId);
+  }, [handleOpen, agent.id, agent.serverId]);
   const handlePressOut = useCallback(() => {
     agentChatPreview.onPressOut?.();
     onPressOut();
@@ -168,7 +173,7 @@ const AgentRowBody = memo(function AgentRowBody({
       }}
       className="w-full"
       onPressIn={handlePressIn}
-      onOpen={handleOpen}
+      onOpen={isAndroid && opensMainChat ? handleWarmOpen : handleOpen}
       delayLongPress={longPressDelay}
       onLongPress={onLongPress}
       onPressOut={handlePressOut}
@@ -210,9 +215,13 @@ const AgentRowBody = memo(function AgentRowBody({
   );
   return isAndroid ? (
     <View>
-      <Link href={openHref} asChild>
-        <Link.Trigger>{row}</Link.Trigger>
-      </Link>
+      {opensMainChat ? (
+        row
+      ) : (
+        <Link href={openHref} asChild>
+          <Link.Trigger>{row}</Link.Trigger>
+        </Link>
+      )}
       {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={onMenuClose} /> : null}
     </View>
   ) : (

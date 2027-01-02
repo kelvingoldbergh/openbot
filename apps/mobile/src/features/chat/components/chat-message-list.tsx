@@ -16,7 +16,8 @@ import {
 import { markdownCopyText, markdownInlinePlainText, markdownPlainText } from "@openbot/contracts/markdown-preview-text";
 import { type MeetAction, meetLine } from "@openbot/team-client/meet-transcript";
 import * as Crypto from "expo-crypto";
-import { router, useIsFocused } from "expo-router";
+import { router } from "expo-router";
+import { useChatIsFocused } from "./chat-active-context";
 import { Button, Spinner, Typography } from "heroui-native";
 import {
   type ComponentProps,
@@ -333,7 +334,7 @@ function useNearbyMarkdown(
   }, [latestRows, listRows, enabled, listRef]);
 }
 
-const OPENING_DRAW_SCREENS = isAndroid ? 0.65 : 0.1;
+const OPENING_DRAW_SCREENS = isAndroid ? 0.25 : 0.1;
 const ARRIVAL_SCREENS = 0.7;
 const ADAPTIVE_RENDER = { enterVelocity: 4, exitVelocity: 1.5 };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };
@@ -2797,7 +2798,7 @@ export const ChatMessageList = memo(function ChatMessageList({
 }: ChatMessageListProps) {
   const { t, format, sourceText, errorMessage } = useText();
   const updateAgentRoutine = useMobileWorkspaceSelector((workspace) => workspace.updateAgentRoutine);
-  const isFocused = useIsFocused();
+  const isFocused = useChatIsFocused();
   const timeOffset = useSharedValue(0);
   const timeWidth = useMessageTimeWidth();
   const [timesMounted, setTimesMounted] = useState(false);

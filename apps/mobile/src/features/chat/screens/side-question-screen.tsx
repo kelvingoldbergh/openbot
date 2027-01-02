@@ -121,12 +121,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
   const setDraft = useCallback((value: string) => setSideQuestionDraft(serverId, agentId, value), [serverId, agentId]);
 
   const isFocused = useIsFocused();
-  const [listReady, setListReady] = useState(!isAndroid);
-  useEffect(() => {
-    if (listReady) return;
-    const frame = requestAnimationFrame(() => setListReady(true));
-    return () => cancelAnimationFrame(frame);
-  }, [listReady]);
   const insets = useSafeAreaInsets();
   const keyboardOffset = composerKeyboardOffset(insets.bottom);
   const reducedTransparency = useReducedTransparency();
@@ -233,7 +227,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
           onBack={leave}
         />
         <KeyboardGestureArea style={{ flex: 1 }} interpolator="ios" enableSwipeToDismiss>
-          {listReady ? (
           <ChatMessageList
             bubbleSurface={chatBackground}
             agents={serverAgents}
@@ -269,9 +262,6 @@ function SideQuestionChat({ target }: { target: AgentChatTarget }) {
             topInset={insets.top}
             onRetryHistory={() => {}}
           />
-          ) : (
-            <View style={{ flex: 1 }} />
-          )}
         </KeyboardGestureArea>
         <Animated.View
           style={[{ position: "absolute", left: 0, right: 0, bottom: 0 }, motion.composerStyle]}
