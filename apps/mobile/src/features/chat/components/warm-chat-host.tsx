@@ -1,22 +1,24 @@
 import { useIsFocused } from "expo-router";
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
-import { AppState, BackHandler, type ColorValue, StyleSheet, View } from "react-native";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { AppState, BackHandler, type ColorValue, StyleSheet, useWindowDimensions, View } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useThemeColor } from "heroui-native/hooks";
 import { noteChatOpened } from "@/features/quick-actions/model/recent-agents";
 import { useMobileWorkspaceSelector } from "@/features/workspace/context/mobile-workspace-context";
 import { findChatAgent, sameAgentApartFromMessage } from "@/features/workspace/model/directory-agents";
 import type { MobileAgent } from "@/features/workspace/model/workspace-types";
 import { useReducedMotion } from "@/shared/lib/motion";
+import { holdUpdates, releaseUpdates } from "@/shared/lib/motion-hold";
 import { EASE_OUT } from "@/shared/lib/motion-values";
 import { isAndroid } from "@/shared/lib/platform";
+import { END_X } from "@/shared/lib/text-direction";
 import { MobileChatView } from "./agent-chat-view";
 import { ChatActiveContext } from "./chat-active-context";
 
 const MAX_WARM_CHATS = 2;
-const CLOSE_EXIT_MS = 160;
-const CLOSE_SLIDE_X = 28;
+const CLOSE_EXIT_MS = 180;
 
 interface WarmChatEntry {
   key: string;
@@ -139,6 +141,7 @@ function WarmChatSlot({
   superseded,
   background,
   reducedMotion,
+  slideDistance,
   onLeave,
 }: {
   entry: WarmChatEntry;
@@ -146,6 +149,7 @@ function WarmChatSlot({
   superseded: boolean;
   background: ColorValue;
   reducedMotion: boolean;
+  slideDistance: number;
   onLeave: () => void;
 }) {
   const agent = useMobileWorkspaceSelector(
@@ -154,30 +158,66 @@ function WarmChatSlot({
   );
   const agentId = agent?.id;
   const wasActiveRef = useRef(active);
+  const holdingRef = useRef(false);
   const progress = useSharedValue(active ? 1 : 0);
+  const [closing, setClosing] = useState(false);
+  const [prevActive, setPrevActive] = useState(active);
+  if (prevActive !== active) {
+    setPrevActive(active);
+    if (active || superseded || reducedMotion) {
+      if (closing) setClosing(false);
+    } else {
+      setClosing(true);
+    }
+  } else if (closing && (superseded || reducedMotion)) {
+    setClosing(false);
+  }
+
+  const endMotionHold = useCallback(() => {
+    if (!holdingRef.current) return;
+    holdingRef.current = false;
+    releaseUpdates();
+  }, []);
+
+  const finishExit = useCallback(() => {
+    endMotionHold();
+    if (!wasActiveRef.current) setClosing(false);
+  }, [endMotionHold]);
+
+  useEffect(() => endMotionHold, [endMotionHold]);
 
   useLayoutEffect(() => {
     const wasActive = wasActiveRef.current;
     wasActiveRef.current = active;
     if (active) {
       cancelAnimation(progress);
+      endMotionHold();
       progress.set(1);
     } else if (superseded || reducedMotion) {
       cancelAnimation(progress);
+      endMotionHold();
       progress.set(0);
     } else if (wasActive) {
       cancelAnimation(progress);
-      progress.set(withTiming(0, { duration: CLOSE_EXIT_MS, easing: EASE_OUT }));
+      if (!holdingRef.current) {
+        holdingRef.current = true;
+        holdUpdates();
+      }
+      progress.set(
+        withTiming(0, { duration: CLOSE_EXIT_MS, easing: EASE_OUT }, (finished) => {
+          if (finished) scheduleOnRN(finishExit);
+        }),
+      );
     }
-  }, [active, superseded, reducedMotion, progress]);
+  }, [active, superseded, reducedMotion, progress, endMotionHold, finishExit]);
 
   const slotStyle = useAnimatedStyle(() => {
     const value = progress.get();
     return {
-      opacity: value,
-      transform: [{ translateX: (1 - value) * CLOSE_SLIDE_X }],
+      opacity: value === 0 ? 0 : 1,
+      transform: [{ translateX: (1 - value) * slideDistance * END_X }],
     };
-  });
+  }, [slideDistance]);
 
   useEffect(() => {
     if (active && agentId) noteChatOpened(agentId);
@@ -188,13 +228,14 @@ function WarmChatSlot({
     <ChatActiveContext value={active}>
       <Animated.View
         collapsable={false}
+        renderToHardwareTextureAndroid={isAndroid && closing}
         pointerEvents={active ? "auto" : "none"}
         accessibilityElementsHidden={!active}
         importantForAccessibility={active ? "auto" : "no-hide-descendants"}
         style={[
           StyleSheet.absoluteFill,
           { backgroundColor: background },
-          active ? styles.activeLayer : superseded ? styles.hiddenLayer : styles.closingLayer,
+          active ? styles.activeLayer : closing ? styles.closingLayer : styles.hiddenLayer,
           slotStyle,
         ]}
       >
@@ -208,6 +249,7 @@ export function WarmChatOverlay({ children }: { children: ReactNode }) {
   const snapshot = useSyncExternalStore(subscribe, getState, getState);
   const isFocused = useIsFocused();
   const reducedMotion = useReducedMotion();
+  const { width } = useWindowDimensions();
   const background = useThemeColor("background");
   const activeServerId = useMobileWorkspaceSelector((current) => current.activeServer.id);
   const warmOpen = isAndroid && snapshot.activeKey !== null;
@@ -267,6 +309,7 @@ export function WarmChatOverlay({ children }: { children: ReactNode }) {
               superseded={warmOpen && entry.key !== snapshot.activeKey}
               background={background}
               reducedMotion={reducedMotion}
+              slideDistance={width}
               onLeave={onLeave}
             />
           ))}

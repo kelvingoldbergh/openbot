@@ -35,7 +35,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { useMobileSession } from "@/features/auth/context/mobile-session-context";
 import { drawerPerfProbe, UiFrameMeter } from "@/features/screen-metrics/drawer-perf-probe";
 import { AppDrawerShownOnUIContext, pageMovesOnUI } from "@/features/servers/components/app-drawer-activity";
-import { useWarmChatActive } from "@/features/chat/components/warm-chat-host";
+import { isWarmChatOpen } from "@/features/chat/components/warm-chat-host";
 import { DrawerPullContext } from "@/features/servers/components/drawer-pull";
 import { ServerDrawerContent } from "@/features/servers/components/server-drawer-content";
 import {
@@ -109,8 +109,7 @@ function returnToAgents(): void {
 export function AppDrawerShell({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const params = useGlobalSearchParams();
-  const warmChatOpen = useWarmChatActive();
-  const drawerPage = !warmChatOpen && isDrawerPage(pathname, params);
+  const drawerPage = isDrawerPage(pathname, params);
   const pageServerId = params.serverId;
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -401,6 +400,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     if (!isAndroid || !session || (!drawerOpen && (!drawerPage || openingBlocked))) return;
     const back = BackHandler.addEventListener("hardwareBackPress", () => {
       if (drawerOpen) closeDrawer();
+      else if (isWarmChatOpen()) return false;
       else if (swipeOpensDrawer) openDrawer();
       else returnToAgents();
       return true;

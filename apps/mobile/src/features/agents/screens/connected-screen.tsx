@@ -11,7 +11,7 @@ import { GlassView } from "expo-glass-effect";
 import { type Href, router, Stack } from "expo-router";
 import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
-import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { memo, type ComponentProps, type ReactNode, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
@@ -353,6 +353,16 @@ function openFromMenu(href: Href): void {
   router.push(href);
 }
 
+function FocusedHomeCardBackdrop(props: Omit<ComponentProps<typeof HomeCardBackdrop>, "active">) {
+  const focused = useChatIsFocused();
+  return <HomeCardBackdrop {...props} active={focused} />;
+}
+
+function FocusedLowPowerBlock(props: Omit<ComponentProps<typeof LowPowerBlock>, "onScreen">) {
+  const focused = useChatIsFocused();
+  return <LowPowerBlock {...props} onScreen={focused} />;
+}
+
 export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "pane" }) {
   const pane = variant === "pane";
   const { t, sourceText } = useText();
@@ -590,7 +600,6 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const { hold: orderHold, items } = useListOrderHold(sortedItems, listDrag);
   const insets = useSafeAreaInsets();
   const barTop = useBarTop();
-  const focused = useChatIsFocused();
   const homeCard = useHomeCard();
   const cardBackground = String(useThemeColor("background"));
   const [stageHeight, setStageHeight] = useState(0);
@@ -1284,13 +1293,12 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
     <View className="flex-1 bg-background">
       <AndroidBlurTarget target={barBlurTarget} surface="canvas">
         {homeCard && !onboarding.active && !sceneShows ? (
-          <HomeCardBackdrop
+          <FocusedHomeCardBackdrop
             height={headerHeight + stageHeight}
             top={headerHeight}
             edge={cardEdge}
             scrolled={scroll.scrolled}
             background={cardBackground}
-            active={focused}
           />
         ) : null}
         <HomeSearchList search={search} barHeight={searchBarOffset}>
@@ -1347,7 +1355,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
         <LargeTitleBar scroll={scroll} blurTarget={barBlurTarget} androidSurfaceOnScroll={homeCard}>
           <AppUpdateBlock header={updateHeader} scroll={scroll} hidden={search.open} />
           <OtaUpdateBlock banner={otaBanner} scroll={scroll} hidden={search.open} />
-          <LowPowerBlock banner={lowPowerBanner} scroll={scroll} hidden={search.open} onScreen={focused} />
+          <FocusedLowPowerBlock banner={lowPowerBanner} scroll={scroll} hidden={search.open} />
         </LargeTitleBar>
       )}
 
