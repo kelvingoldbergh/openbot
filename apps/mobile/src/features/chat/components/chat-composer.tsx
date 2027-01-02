@@ -399,6 +399,7 @@ export const ChatComposer = memo(function ChatComposer({
     };
   }, [navigation]);
   const keyboardMissing = () =>
+    isIOS &&
     keyboardFieldUsable.current &&
     !keyboardShown.current &&
     !keyboardReopened.current &&
@@ -441,8 +442,9 @@ export const ChatComposer = memo(function ChatComposer({
   const fieldDirection = fieldDirectionStyle(displayText);
   const fieldLook = `${fieldDirection?.writingDirection ?? ""}|${String(foreground)}|${fontScale}`;
   const tagged = display.mentions.length > 0;
+  const [focused, setFocused] = useState(false);
   const [field, setField] = useState(() => composerField(displayText, fieldLook, tagged));
-  const syncedField = syncComposerField(field, displayText, fieldLook, tagged);
+  const syncedField = syncComposerField(field, displayText, fieldLook, tagged, isIOS || !focused || !displayText);
   if (syncedField !== field) setField(syncedField);
   const [fieldHead, fieldTail] = tagged
     ? [displayText.slice(display.mentions.at(-1)?.end ?? 0), ""]
@@ -466,7 +468,8 @@ export const ChatComposer = memo(function ChatComposer({
   const trailingInset = ROW_CONTROL_INSET + (dictationMic ? CONTROL_SIZE + CONTROL_GAP : 0);
   const rowTextWidth = barWidth - BAR_INSET * 2 - trailingInset - leadingInset;
   const [wrap, setWrap] = useState({ lines: 1, width: 0, height: lineHeight });
-  const stacked = dictating || wrap.lines > 1 || wrap.width > rowTextWidth;
+  const singleLineLimit = isAndroid ? rowTextWidth - 6 : rowTextWidth;
+  const stacked = dictating || wrap.lines > 1 || wrap.width > singleLineLimit;
   const tallField = hasTallScript(displayText);
   const fieldLineHeight = tallField ? undefined : 22;
   const fieldTextHeight = tallField ? wrap.height : Math.min(MAX_INPUT_LINES, wrap.lines) * lineHeight;
@@ -595,7 +598,11 @@ export const ChatComposer = memo(function ChatComposer({
     };
   });
   const stackedValue = useSharedValue(stacked ? 1 : 0);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (isAndroid) {
+      stackedValue.set(stacked ? 1 : 0);
+      return;
+    }
     stackedValue.set(
       withTiming(stacked ? 1 : 0, {
         duration: reducedMotion ? 0 : SHAPE_DURATION,
@@ -605,7 +612,11 @@ export const ChatComposer = memo(function ChatComposer({
     );
   }, [stacked, stackedValue, reducedMotion]);
   const fieldHeightValue = useSharedValue(fieldHeight);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (isAndroid) {
+      fieldHeightValue.set(fieldHeight);
+      return;
+    }
     fieldHeightValue.set(
       withTiming(fieldHeight, {
         duration: shapeDuration,
@@ -654,7 +665,6 @@ export const ChatComposer = memo(function ChatComposer({
       },
     ],
   }));
-  const [focused, setFocused] = useState(false);
   useEffect(() => {
     if (!focused || !replyActive) return;
     const timer = setTimeout(() => {
@@ -745,7 +755,7 @@ export const ChatComposer = memo(function ChatComposer({
     voiceAvailable: voice?.available ?? false,
   });
   const { pressable: controlReady } = control;
-  const fieldEnabled = !(disabled || voiceOpen || sendingDictation);
+  const fieldEnabled = (isAndroid ? isFocused : true) && !(disabled || voiceOpen || sendingDictation);
   const draftState = useRef({ blocked: disabled || preparing, attachments: files.length });
   draftState.current = { blocked: disabled || preparing, attachments: files.length };
 
@@ -755,9 +765,9 @@ export const ChatComposer = memo(function ChatComposer({
     sendGate.edit();
     if (!editAfterDictation.current) return;
     editAfterDictation.current = false;
-    if (stateSheetOpen()) return;
+    if (stateSheetOpen() || (isAndroid && !isFocused)) return;
     inputRef.current?.focus();
-  }, [dictationBusy, sendingDictation, sendGate]);
+  }, [dictationBusy, sendingDictation, sendGate, isFocused]);
   const finishDictation = useCallback(() => {
     if (inFlight.current || !dictation) return;
     editAfterDictation.current = true;
@@ -1164,6 +1174,7 @@ export const ChatComposer = memo(function ChatComposer({
                         isAndroid && !stacked && END_X === 1
                           ? trailingInset + Math.max(0, openTextOffset) + 6
                           : FIELD_INSET,
+                      ...(isAndroid ? { paddingVertical: COMPOSER_FIELD_VERTICAL_PADDING / 2 } : null),
                     },
                     fieldSlideStyle,
                   ]}
@@ -1201,9 +1212,18 @@ export const ChatComposer = memo(function ChatComposer({
                         minWidth: 0,
                         fontSize: 16,
                         lineHeight: fieldLineHeight,
-                        paddingVertical: COMPOSER_FIELD_VERTICAL_PADDING / 2,
-                        textAlignVertical: "top",
-                        ...(isAndroid ? { includeFontPadding: false, paddingHorizontal: 0, paddingLeft: 0, paddingRight: 0 } : null),
+                        paddingVertical: isAndroid ? 0 : COMPOSER_FIELD_VERTICAL_PADDING / 2,
+                        textAlignVertical: isAndroid && wrap.lines === 1 ? "center" : "top",
+                        ...(isAndroid
+                          ? {
+                              includeFontPadding: false,
+                              paddingHorizontal: 0,
+                              paddingLeft: 0,
+                              paddingRight: 0,
+                              paddingTop: 0,
+                              paddingBottom: 0,
+                            }
+                          : null),
                         ...fieldDirection,
                       }}
                       onSelectionChange={({ nativeEvent: { selection } }) => {

@@ -20,6 +20,7 @@ import { clearChartTooltips } from "@/shared/components/chart-tooltips";
 import { useReducedMotion } from "@/shared/lib/motion";
 import { MOTION_MS } from "@/shared/lib/motion-values";
 import { chatContentIsVisible } from "../model/chat-layout";
+import { useChatIsFocused } from "./chat-active-context";
 import { useRowGlide } from "./use-row-glide";
 
 export const CHAT_ROW_GAP = 10;
@@ -90,10 +91,22 @@ export function useChatMotion(
 ) {
   const listRef = useRef<LegendListRef>(null);
   const reducedMotion = useReducedMotion();
+  const isFocused = useChatIsFocused();
+  const isFocusedRef = useSharedValue(isFocused);
   const keyboardHeight = useSharedValue(0);
   const keyboardProgress = useSharedValue(0);
   const keyboardDismissed = useSharedValue(false);
   const keyboardFreeze = useSharedValue(false);
+  useLayoutEffect(() => {
+    isFocusedRef.set(isFocused);
+    if (isAndroid && !isFocused) {
+      cancelAnimation(keyboardHeight);
+      cancelAnimation(keyboardProgress);
+      keyboardDismissed.set(true);
+      keyboardHeight.set(0);
+      keyboardProgress.set(0);
+    }
+  }, [isFocused, isFocusedRef, keyboardHeight, keyboardProgress, keyboardDismissed]);
   const sendClosesKeyboard = useRef(false);
   const { scrollMessageToEnd } = useKeyboardScrollToEnd({ freeze: keyboardFreeze, listRef });
   const releaseSendFreeze = useCallback(() => {
@@ -105,6 +118,7 @@ export function useChatMotion(
     {
       onStart: (event) => {
         "worklet";
+        if (isAndroid && !isFocusedRef.get()) return;
         const gestureMovesKeyboard = event.duration < 0;
         if (event.height > 0) {
           cancelAnimation(keyboardHeight);
@@ -124,38 +138,58 @@ export function useChatMotion(
       },
       onMove: (event) => {
         "worklet";
+        if (isAndroid && !isFocusedRef.get()) return;
         if (keyboardDismissed.get()) return;
         keyboardHeight.set(event.progress === 0 ? 0 : event.height);
         keyboardProgress.set(event.progress);
       },
       onInteractive: (event) => {
         "worklet";
+        if (isAndroid && !isFocusedRef.get()) return;
         if (keyboardDismissed.get()) return;
         keyboardHeight.set(event.progress === 0 ? 0 : event.height);
         keyboardProgress.set(event.progress);
       },
       onEnd: (event) => {
         "worklet";
+        if (isAndroid && !isFocusedRef.get()) return;
         if (event.height <= 0 || event.progress === 0) {
           keyboardDismissed.set(true);
           keyboardHeight.set(0);
           keyboardProgress.set(0);
-        } else if (!keyboardDismissed.get()) {
+        } else if (!keyboardDismissed.get() || (isAndroid && event.progress >= 0.99)) {
+          keyboardDismissed.set(false);
           keyboardHeight.set(event.height);
           keyboardProgress.set(event.progress);
         }
       },
     },
-    [keyboardHeight, keyboardProgress, keyboardDismissed, keyboardFreeze, releaseSendFreeze],
+    [isFocusedRef, keyboardHeight, keyboardProgress, keyboardDismissed, keyboardFreeze, releaseSendFreeze],
   );
   useEffect(() => {
-    const subscription = Keyboard.addListener("keyboardDidHide", () => {
+    const showSubscription = isAndroid
+      ? Keyboard.addListener("keyboardDidShow", (event) => {
+          if (!isFocusedRef.get()) return;
+          const height = event.endCoordinates?.height ?? 0;
+          if (height <= 0) return;
+          keyboardDismissed.set(false);
+          if (keyboardHeight.get() <= 0) {
+            keyboardHeight.set(height);
+            keyboardProgress.set(1);
+          }
+        })
+      : null;
+    const hideSubscription = Keyboard.addListener("keyboardDidHide", () => {
+      if (isAndroid && (!isFocusedRef.get() || Keyboard.isVisible())) return;
       keyboardDismissed.set(true);
       keyboardHeight.set(0);
       keyboardProgress.set(0);
     });
-    return () => subscription.remove();
-  }, [keyboardHeight, keyboardProgress, keyboardDismissed]);
+    return () => {
+      showSubscription?.remove();
+      hideSubscription.remove();
+    };
+  }, [isFocusedRef, keyboardHeight, keyboardProgress, keyboardDismissed]);
   const composerStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -Math.max(0, keyboardHeight.get() - keyboardOffset) }],
   }));

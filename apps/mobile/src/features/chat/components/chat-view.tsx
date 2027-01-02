@@ -1662,23 +1662,21 @@ export function ChatView({
                         position: "absolute",
                         left: 0,
                         right: 0,
-                        bottom: 0,
-                        height: composerBottomGap(insets.bottom) + 38,
+                        bottom: composerBottomGap(insets.bottom) + 14,
+                        height: 36,
                       }}
                     />
-                    {insets.bottom > 0 ? (
-                      <View
-                        pointerEvents="none"
-                        style={{
-                          position: "absolute",
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          height: composerBottomGap(insets.bottom),
-                          backgroundColor: chatBackground,
-                        }}
-                      />
-                    ) : null}
+                    <View
+                      pointerEvents="none"
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: composerBottomGap(insets.bottom) + 14,
+                        backgroundColor: chatBackground,
+                      }}
+                    />
                   </>
                 ) : null}
                 {onPullPastEnd !== null ? (
