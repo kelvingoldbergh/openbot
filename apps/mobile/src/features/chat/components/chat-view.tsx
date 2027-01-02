@@ -1654,16 +1654,31 @@ export function ChatView({
                 onLayout={motion.onComposerLayout}
               >
                 {isAndroid ? (
-                  <SheetScrollEdgeEffect
-                    androidBottomColor={chatBackground}
-                    style={{
-                      position: "absolute",
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      height: composerBottomGap(insets.bottom) + 38,
-                    }}
-                  />
+                  <>
+                    <SheetScrollEdgeEffect
+                      androidBottomColor={chatBackground}
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        height: composerBottomGap(insets.bottom) + 38,
+                      }}
+                    />
+                    {insets.bottom > 0 ? (
+                      <View
+                        pointerEvents="none"
+                        style={{
+                          position: "absolute",
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          height: insets.bottom,
+                          backgroundColor: chatBackground,
+                        }}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
                 {onPullPastEnd !== null ? (
                   <ChatEndPullRing pull={endPull} target={target} leadAgentId={channelLeadAgentId} />

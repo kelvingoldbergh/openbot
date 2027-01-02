@@ -9,7 +9,7 @@ import { focusEyes } from "./eyes-focus";
 import { drawFlat, drawFlatEyes, flatGeometryKey, flatRestFrame, flatUnit } from "./flat-draw";
 import { loadPlushArt } from "./plush-assets";
 import { drawPlush } from "./plush-draw";
-import { VIEW_BOX } from "./plush-felt";
+import { type Matrix, VIEW_BOX } from "./plush-felt";
 import { plushCenteredRestFrame, plushGeometry, plushRestEyes, plushRestFrame } from "./plush-frames";
 
 export const PLUSH_STYLE = "plush-4";
@@ -46,7 +46,8 @@ export function plushPictureName(spec: PlushPictureSpec): string {
   const key =
     avatarStyleForSeed(spec.seed) === "flat" ? flatGeometryKey(spec.seed, spec.mood) : pictureGeometry(spec).key;
   const color = avatarHeadColor(spec.seed, spec.hue, spec.color);
-  return `${nameHash(`${PLUSH_STYLE}|${key}|${color}|${spec.pixels}|${spec.saturation}${spec.part ? `|${spec.part}` : ""}`)}.png`;
+  const partKey = spec.part === "eyes-layer" ? "eyes-layer-sym" : spec.part;
+  return `${nameHash(`${PLUSH_STYLE}|${key}|${color}|${spec.pixels}|${spec.saturation}${partKey ? `|${partKey}` : ""}`)}.png`;
 }
 
 export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string> {
@@ -84,9 +85,25 @@ export async function renderPlushPicture(spec: PlushPictureSpec): Promise<string
         );
       } else if (part === "eyes-layer") {
         const centered = plushCenteredRestFrame(geometry);
+        const midX =
+          centered.eyes.length > 0
+            ? centered.eyes.reduce((sum, eye) => sum + eye.matrix[4], 0) / centered.eyes.length
+            : 0;
+        const symmetricEyes = centered.eyes.map((eye) => ({
+          ...eye,
+          matrix: [
+            eye.matrix[0],
+            eye.matrix[1],
+            eye.matrix[2],
+            eye.matrix[3],
+            eye.matrix[4] - midX,
+            eye.matrix[5],
+          ] as Matrix,
+          lid: eye.lid ? { ...eye.lid, cx: eye.lid.cx - midX } : null,
+        }));
         drawPlush(
           canvas,
-          { ...centered, dots: [], notif: null, zs: [] },
+          { ...centered, eyes: symmetricEyes, dots: [], notif: null, zs: [] },
           art,
           pixels,
           saturation,

@@ -101,6 +101,7 @@ import { ChannelListRow } from "@/features/channels/components/channel-list";
 import { useChannelRequests } from "@/features/channels/components/use-channel-requests";
 import { useChannels } from "@/features/channels/components/use-channels";
 import { useApplyThreadRead } from "@/features/chat/components/use-agent-thread-reads";
+import { useWarmChatActive } from "@/features/chat/components/warm-chat-host";
 import { LowPowerBlock, LowPowerSpacer, useLowPowerBanner } from "@/features/low-power/components/low-power-banner";
 import { OnboardingFlow } from "@/features/onboarding/components/onboarding-flow";
 import { useHomeOnboarding } from "@/features/onboarding/context/home-onboarding-context";
@@ -1026,17 +1027,18 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const renderHeaderTrailing = useCallback(() => <ElementSlot slot={trailingSlot} />, [trailingSlot]);
   const headerActionsShown = isAndroid && headerActions && !search.open;
   const onboardingShown = onboarding.active;
+  const warmChatOpen = useWarmChatActive();
   const screenOptions = useMemo(
     () => ({
-      headerShown: !onboardingShown,
-      headerLeft: headerActionsShown ? renderHeaderLeading : undefined,
-      headerRight: headerActionsShown ? renderHeaderTrailing : undefined,
+      headerShown: !onboardingShown && !warmChatOpen,
+      headerLeft: headerActionsShown && !warmChatOpen ? renderHeaderLeading : undefined,
+      headerRight: headerActionsShown && !warmChatOpen ? renderHeaderTrailing : undefined,
       headerTintColor: foreground,
       headerTransparent: true,
       scrollEdgeEffects: { top: "hidden" as const },
       title: "",
     }),
-    [onboardingShown, headerActionsShown, renderHeaderLeading, renderHeaderTrailing, foreground],
+    [onboardingShown, warmChatOpen, headerActionsShown, renderHeaderLeading, renderHeaderTrailing, foreground],
   );
 
   const railTree = pane ? (

@@ -32,11 +32,11 @@ function barCoverStops({ height, statusBarHeight, barBottom }: AndroidBarCover) 
     const progress = index / BAR_FADE_STEPS;
     return {
       offset: fadeFrom + progress * (1 - fadeFrom),
-      opacity: BAR_COVER_OPACITY * (1 - progress * progress * (3 - 2 * progress)),
+      opacity: (index === 0 ? 1 : BAR_COVER_OPACITY) * (1 - progress * progress * (3 - 2 * progress)),
     };
   });
   const solid = statusBarHeight > 0 ? [{ offset: 0, opacity: 1 }] : [];
-  return [...solid, { offset: statusBarHeight / height, opacity: 1 }, ...fade];
+  return [...solid, { offset: statusBarHeight / height, opacity: 1 }, { offset: fadeFrom, opacity: 1 }, ...fade.slice(1)];
 }
 
 interface SheetScrollEdgeEffectProps {
