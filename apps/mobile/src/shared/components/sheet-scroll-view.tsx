@@ -182,6 +182,15 @@ export function SheetScrollView({
           style={{ position: "absolute", top: 0, left: 0, right: 0, height: 32 }}
         />
       ) : null}
+      {isAndroid && insets.bottom > 0 ? (
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          className={className}
+          style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: insets.bottom }}
+        />
+      ) : null}
     </View>
   );
 }

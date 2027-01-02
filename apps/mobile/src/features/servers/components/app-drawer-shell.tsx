@@ -21,6 +21,7 @@ import {
 } from "react-native-gesture-handler";
 import Animated, {
   Easing,
+  Extrapolation,
   interpolate,
   ReduceMotion,
   useAnimatedReaction,
@@ -73,7 +74,6 @@ const ServerSwitchingContext = createContext(false);
 const DRAWER_SURFACE_MIN_RADIUS = 34;
 const DRAWER_SURFACE_ROUNDING_PROGRESS = 0.15;
 const NAVIGATE_AT_PROGRESS = 0.5;
-const DRAWER_SURFACE_ELEVATION = 16;
 const PAGE_TOUCH_PROGRESS = 0.02;
 const PAGE_EXIT_MARGIN = 48;
 const PAGE_EXIT = {
@@ -498,9 +498,11 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
       : Math.min(1, Math.max(0, progress / DRAWER_SURFACE_ROUNDING_PROGRESS));
     return {
       borderRadius: rounding * surfaceCornerRadius,
-      elevation: isAndroid && progress > 0 ? DRAWER_SURFACE_ELEVATION : 0,
     };
   });
+  const drawerEdgeSeparatorStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(drawerProgress.get(), [0, 0.08], [0, 1], Extrapolation.CLAMP),
+  }));
   const drawerStyle = useAnimatedStyle(() => ({
     opacity: drawerContentOpacity(drawerProgress.get()),
     transform: [{ scale: reducedMotion ? 1 : interpolate(drawerProgress.get(), [0, 1], [DRAWER_CONTENT_SCALE, 1]) }],
@@ -706,7 +708,6 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
               ]}
               accessibilityElementsHidden={!drawerOpen}
               importantForAccessibility={drawerOpen ? "auto" : "no-hide-descendants"}
-              renderToHardwareTextureAndroid={isAndroid && drawerPhase === "moving"}
             >
               <DrawerPullContext.Provider value={drawerPull}>
                 {drawerMountedOnce ? (
@@ -762,7 +763,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
                   importantForAccessibility={drawerOpen ? "auto" : "no-hide-descendants"}
                 >
                   <Animated.View className="absolute inset-0 bg-drawer-scrim" pointerEvents="none" style={scrimStyle} />
-                  {drawerActive ? (
+                  {drawerMountedOnce ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={t("mobile.server.drawer.close")}
@@ -771,6 +772,22 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
                     />
                   ) : null}
                 </Animated.View>
+                {isAndroid ? (
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[
+                      {
+                        position: "absolute",
+                        top: 0,
+                        bottom: 0,
+                        [END_X === 1 ? "left" : "right"]: 0,
+                        width: 1,
+                        backgroundColor: "rgba(128, 128, 128, 0.18)",
+                      },
+                      drawerEdgeSeparatorStyle,
+                    ]}
+                  />
+                ) : null}
               </Animated.View>
             </GestureDetector>
           </View>

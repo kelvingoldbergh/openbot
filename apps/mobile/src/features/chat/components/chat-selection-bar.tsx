@@ -25,8 +25,11 @@ import { ChatGlassButton } from "./chat-glass-icon-button";
 
 const PRESENCE_MS = 200;
 const STAGGER_MS = 24;
-const CAPSULE_HEIGHT = 40;
-const ICON_SIZE = 15;
+const CAPSULE_HEIGHT = isAndroid ? 36 : 40;
+const ICON_SIZE = isAndroid ? 14 : 15;
+const PILL_CLASS = isAndroid ? "h-9 flex-row items-center px-2.5" : "h-10 flex-row items-center px-3.5";
+const PILL_CONTENT_CLASS = isAndroid ? "flex-row items-center gap-1" : "flex-row items-center gap-1.5";
+const PILL_TEXT_TYPE = isAndroid ? "body-xs" : "body-sm";
 
 const ACTIONS: readonly { action: SelectionAction; label: MobileTextKey; icon: OpenBotIcon }[] = [
   { action: "Explain", label: "mobile.chat.selection.explain", icon: CircleQuestionMark },
@@ -139,8 +142,11 @@ export function ChatSelectionBar({
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         accessibilityLabel={t("mobile.chat.selection.label")}
-        contentContainerClassName="gap-2"
-        contentContainerStyle={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16 }}
+        contentContainerClassName={isAndroid ? "gap-1.5" : "gap-2"}
+        contentContainerStyle={{
+          paddingLeft: insets.left + (isAndroid ? 12 : 16),
+          paddingRight: insets.right + (isAndroid ? 12 : 16),
+        }}
       >
         {!isAndroid && onCancel ? (
           <Animated.View
@@ -183,7 +189,7 @@ export function ChatSelectionBar({
           >
             <ChatGlassButton
               accessibilityLabel="Quote"
-              className="h-10 flex-row items-center px-3.5"
+              className={PILL_CLASS}
               disabled={!hasSelection}
               fallbackBackground={fallbackBackground}
               height={CAPSULE_HEIGHT}
@@ -191,9 +197,9 @@ export function ChatSelectionBar({
               liquidGlassAvailable={liquidGlassAvailable}
               onPress={onQuote}
             >
-              <View className="flex-row items-center gap-1.5">
+              <View className={PILL_CONTENT_CLASS}>
                 <Reply size={ICON_SIZE} color={iconColor} />
-                <Typography.Paragraph type="body-sm" weight="semibold">
+                <Typography.Paragraph type={PILL_TEXT_TYPE} weight="semibold">
                   Quote
                 </Typography.Paragraph>
               </View>
@@ -213,7 +219,7 @@ export function ChatSelectionBar({
           >
             <ChatGlassButton
               accessibilityLabel={t(isAndroid ? "common.copy" : "mobile.chat.message.copy")}
-              className="h-10 flex-row items-center px-3.5"
+              className={PILL_CLASS}
               disabled={!hasSelection}
               fallbackBackground={fallbackBackground}
               height={CAPSULE_HEIGHT}
@@ -221,9 +227,9 @@ export function ChatSelectionBar({
               liquidGlassAvailable={liquidGlassAvailable}
               onPress={onCopy}
             >
-              <View className="flex-row items-center gap-1.5">
+              <View className={PILL_CONTENT_CLASS}>
                 <Copy size={ICON_SIZE} color={iconColor} />
-                <Typography.Paragraph type="body-sm" weight="semibold">
+                <Typography.Paragraph type={PILL_TEXT_TYPE} weight="semibold">
                   {t(isAndroid ? "common.copy" : "mobile.chat.message.copy")}
                 </Typography.Paragraph>
               </View>
@@ -244,7 +250,7 @@ export function ChatSelectionBar({
           >
             <ChatGlassButton
               accessibilityLabel={t(label)}
-              className="h-10 flex-row items-center px-3.5"
+              className={PILL_CLASS}
               disabled={!actionReady}
               fallbackBackground={fallbackBackground}
               height={CAPSULE_HEIGHT}
@@ -252,9 +258,9 @@ export function ChatSelectionBar({
               liquidGlassAvailable={liquidGlassAvailable}
               onPress={() => onAction(SELECTION_ACTION_INSTRUCTIONS[action])}
             >
-              <View className="flex-row items-center gap-1.5">
+              <View className={PILL_CONTENT_CLASS}>
                 <Icon size={ICON_SIZE} color={iconColor} />
-                <Typography.Paragraph type="body-sm" weight="semibold">
+                <Typography.Paragraph type={PILL_TEXT_TYPE} weight="semibold">
                   {t(label)}
                 </Typography.Paragraph>
               </View>

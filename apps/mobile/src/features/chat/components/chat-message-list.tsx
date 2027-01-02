@@ -277,7 +277,7 @@ function estimatedRowSize(rows: VisibleMessage[], width: number, height: number)
     : ESTIMATED_ROW_SIZE;
 }
 
-const DRAW_SCREENS = 1.5;
+const DRAW_SCREENS = isAndroid ? 0.85 : 1.5;
 const NEWEST_REPLY_ROWS = 12;
 const PRELOAD_ROWS = 16;
 const PRELOAD_CHARACTERS = 6000;
@@ -333,7 +333,7 @@ function useNearbyMarkdown(
   }, [latestRows, listRows, enabled, listRef]);
 }
 
-const OPENING_DRAW_SCREENS = 0.1;
+const OPENING_DRAW_SCREENS = isAndroid ? 0.65 : 0.1;
 const ARRIVAL_SCREENS = 0.7;
 const ADAPTIVE_RENDER = { enterVelocity: 4, exitVelocity: 1.5 };
 const FOLLOW_END = { animated: false, on: { dataChange: true, itemLayout: true, footerLayout: true, layout: true } };

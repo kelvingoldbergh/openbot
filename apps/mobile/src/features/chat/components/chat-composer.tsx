@@ -1151,7 +1151,21 @@ export const ChatComposer = memo(function ChatComposer({
             <View>
               <Animated.View style={[{ overflow: "hidden" }, fieldBoxStyle]}>
                 <Animated.View
-                  style={[{ position: "absolute", left: FIELD_INSET, right: FIELD_INSET, bottom: 0 }, fieldSlideStyle]}
+                  style={[
+                    {
+                      position: "absolute",
+                      bottom: 0,
+                      left:
+                        isAndroid && !stacked && END_X === -1
+                          ? trailingInset + Math.max(0, openTextOffset) + 6
+                          : FIELD_INSET,
+                      right:
+                        isAndroid && !stacked && END_X === 1
+                          ? trailingInset + Math.max(0, openTextOffset) + 6
+                          : FIELD_INSET,
+                    },
+                    fieldSlideStyle,
+                  ]}
                 >
                   <ComposerPasteTarget
                     onPasteFiles={pasteFiles}

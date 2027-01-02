@@ -1884,7 +1884,7 @@ export function ChatView({
                         ? t("mobile.chat.question.answerPlaceholder")
                         : selection
                           ? isAndroid
-                            ? "Ask about highlighted text..."
+                            ? "Ask about selection..."
                             : t("mobile.chat.selection.describe")
                           : undefined
                     }
