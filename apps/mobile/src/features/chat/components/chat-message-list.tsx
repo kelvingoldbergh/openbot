@@ -3642,7 +3642,16 @@ export const ChatMessageList = memo(function ChatMessageList({
       savedChatWorks(messages, activeTurnId) ||
       pendingReveal;
     if (!working && !(waitsForBackgroundWork && online)) return null;
-    if (isAndroid && replying && activity?.phase !== "waiting" && !silentLabel) return null;
+    const turnIdForHide = activity?.turnId ?? activeTurnId;
+    const tailMessage = messages.at(-1);
+    const tailIsReply =
+      tailMessage !== undefined &&
+      tailMessage.kind === "message" &&
+      tailMessage.author === "agent" &&
+      tailMessage.body.trim().length > 0 &&
+      (turnIdForHide === null || tailMessage.turnId === turnIdForHide) &&
+      (!activity?.agentId || !tailMessage.speaker || tailMessage.speaker.id === activity.agentId);
+    if (isAndroid && (replying || tailIsReply) && activity?.phase !== "waiting" && !silentLabel) return null;
     const label = working ? activityLabel : t("mobile.chat.activity.backgroundWork");
     const mood = working ? agentActivityMood(activity) : "waiting";
     const pressTarget = turnId
@@ -3943,7 +3952,7 @@ export const ChatMessageList = memo(function ChatMessageList({
           style={[
             responseStyle,
             activitySpace.minHeight ? { minHeight: activitySpace.minHeight } : null,
-            isAndroid ? { overflow: "hidden", paddingTop: activityRows.length > 0 ? 8 : 0 } : null,
+            isAndroid ? { overflow: "hidden", paddingTop: activityRows.length > 0 ? 10 : 0, marginTop: activityRows.length > 0 ? 4 : 0 } : null,
           ]}
           onLayout={activitySpace.onLayout}
         >

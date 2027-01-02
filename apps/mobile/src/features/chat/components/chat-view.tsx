@@ -343,6 +343,12 @@ export function ChatView({
   onPullPastEnd = null,
 }: ChatViewProps) {
   const { t, errorMessage } = useText();
+  const [listReady, setListReady] = useState(!isAndroid);
+  useEffect(() => {
+    if (listReady) return;
+    const frame = requestAnimationFrame(() => setListReady(true));
+    return () => cancelAnimationFrame(frame);
+  }, [listReady]);
   const workspace = useMobileWorkspaceReader();
   const browserViewAvailable = useMobileWorkspaceSelector(
     (current) => current.browserViewSupport(target.serverId).view,
@@ -1542,6 +1548,7 @@ export function ChatView({
                 />
               ) : null}
               <KeyboardGestureArea style={{ flex: 1 }} interpolator="ios" enableSwipeToDismiss>
+                {listReady ? (
                 <ChatMessageList
                   bubbleSurface={chatBackground}
                   swipeGesture={target.kind === "agent" ? swipeForwardGesture : undefined}
@@ -1644,6 +1651,9 @@ export function ChatView({
                   upload={listUpload}
                   outboxStatuses={outboxStatuses}
                 />
+                ) : (
+                  <View style={{ flex: 1 }} />
+                )}
               </KeyboardGestureArea>
               <Animated.View
                 ref={motion.composerRef}

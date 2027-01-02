@@ -135,6 +135,11 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
   const [drawerMountedOnce, setDrawerMountedOnce] = useState(!isAndroid);
   const drawerActive = drawerOpen || drawerPhase !== "closed";
   if (drawerActive && !drawerMountedOnce) setDrawerMountedOnce(true);
+  useEffect(() => {
+    if (drawerMountedOnce || !isAndroid) return;
+    const timer = setTimeout(() => setDrawerMountedOnce(true), 600);
+    return () => clearTimeout(timer);
+  }, [drawerMountedOnce]);
   const lastSelectedPage = useRef<string | null>(selectedPage);
   if (drawerActive) lastSelectedPage.current = selectedPage;
   const shownSelectedPage = drawerActive ? selectedPage : lastSelectedPage.current;
@@ -515,8 +520,8 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
       if (pendingHref.current) return;
       if (chosenServer.get() !== null) return;
       if (isAndroid) {
-        snapCloseDrawer();
         navigate(href);
+        requestAnimationFrame(() => snapCloseDrawer());
         return;
       }
       if (!drawerOpenOnUI.get() || reducedMotion) {

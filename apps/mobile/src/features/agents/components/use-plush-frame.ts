@@ -103,16 +103,17 @@ export function usePlushFrame(
     const previous = shown.current;
     if (previous.loop && previous.geometry.key === geometry.key) return;
     let cancel = () => {};
-    const loop = (entry: number) => {
+    const loop = (entry: number, startFromZero = false) => {
       cancel = preparePlushLoop(geometry, (sequence) => {
         const count = sequence.frames.length;
-        const synced = count > 1 ? Math.floor((Date.now() * PLUSH_FPS) / 1000) % count : entry % count;
-        show(geometry, sequence, synced, true);
+        const start = startFromZero ? 0 : count > 1 ? Math.floor((Date.now() * PLUSH_FPS) / 1000) % count : entry % count;
+        show(geometry, sequence, start, true);
       });
     };
     if (previous.geometry.key === geometry.key || previous.geometry.shape !== geometry.shape) {
+      const fromStill = !previous.loop && previous.sequence.frames.length <= 1;
       if (previous.geometry.key !== geometry.key) show(geometry, still, 0, false);
-      loop(0);
+      loop(0, fromStill);
     } else {
       const index =
         previous.sequence.frames.length > 1

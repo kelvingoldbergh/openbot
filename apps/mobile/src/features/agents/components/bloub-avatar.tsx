@@ -148,8 +148,10 @@ const PlushAvatar = memo(function PlushAvatar({
   const wantsMotion = facesLoop && !paused && !disconnected && (avatarMoodIsBusy(mood) || animateIdle);
   const focused = useScreenFocusedWhile(wantsMotion);
   const animate = wantsMotion && focused;
-  const [live, setLive] = useState(animate);
-  if (animate && !live) setLive(true);
+  const usesLiveCanvas = !isAndroid;
+  const [liveState, setLiveState] = useState(usesLiveCanvas && animate);
+  if (usesLiveCanvas && animate && !liveState) setLiveState(true);
+  const live = usesLiveCanvas && liveState;
   const [canvasReady, setCanvasReady] = useState(false);
   const handleCanvasReady = useCallback(() => setCanvasReady(true), []);
   if (!live && canvasReady) setCanvasReady(false);
@@ -166,11 +168,27 @@ const PlushAvatar = memo(function PlushAvatar({
   const [stillShown, setStillShown] = useState(false);
   const showStill = useCallback(() => setStillShown(true), []);
   if (!settling && stillShown) setStillShown(false);
-  if (settling && stillShown && saturated) setLive(false);
+  if (settling && stillShown && saturated) setLiveState(false);
   const appearanceStyle = useAnimatedStyle(() => ({ opacity: appearance.get().opacity }));
   const saturation = useDerivedValue(() => appearance.get().saturation);
   const drawn = size * PLUSH_BODY_SCALE;
   const pixels = plushPixels(drawn, PixelRatio.get());
+  useEffect(() => {
+    if (!isAndroid || disconnected || mood !== "idle") return;
+    const timer = setTimeout(() => {
+      void loadPlushPicture({
+        seed: shown.seed,
+        hue: shown.hue,
+        color: shown.color,
+        mood: "thinking",
+        thinkingDots,
+        size,
+        pixels,
+        saturation: 1,
+      });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [disconnected, mood, pixels, shown.color, shown.hue, shown.seed, size, thinkingDots]);
   const picture = (
     <PlushPicture
       seed={shown.seed}
@@ -252,52 +270,62 @@ function PlushMotion({
   const bobY = useSharedValue(0);
   const tilt = useSharedValue(0);
   const squash = useSharedValue(0);
+  const strength = useSharedValue(0);
+  const phaseMs = useSharedValue(0);
+  const wasActive = useRef(false);
   const drawerShown = useAppDrawerShownOnUI();
   const appActive = useAppActive();
-  const motionClock = useFrameCallback(() => {
+  const motionClock = useFrameCallback(({ timeSincePreviousFrame }) => {
     if (pageMovesOnUI.get() || (isAndroid && drawerShown.get())) return;
-    const now = Date.now();
-    const blend = 0.28;
+    const dt = Math.min(Math.max(timeSincePreviousFrame ?? 16, 0), 48);
+    const nextMs = phaseMs.get() + dt;
+    phaseMs.set(nextMs);
+    const s = strength.get();
     let targetBob: number;
     let targetTilt: number;
     let targetSquash: number;
     if (busy) {
       const lift = Math.max(2, size * 0.065);
-      const bobPhase = ((now % PLUSH_BOB_MS) / PLUSH_BOB_MS) * Math.PI * 2;
+      const bobPhase = ((nextMs % PLUSH_BOB_MS) / PLUSH_BOB_MS) * Math.PI * 2;
       const tiltPeriod = PLUSH_TILT_MS * 2;
-      const tiltPhase = ((now % tiltPeriod) / tiltPeriod) * Math.PI * 2;
-      targetBob = -lift * 0.375 + Math.cos(bobPhase) * (lift * 0.625);
-      targetTilt = 5 * Math.sin(tiltPhase);
-      targetSquash = 0.2 + 0.8 * Math.cos(bobPhase);
+      const tiltPhase = ((nextMs % tiltPeriod) / tiltPeriod) * Math.PI * 2;
+      targetBob = -lift * (1 - Math.cos(bobPhase)) * 0.5;
+      targetTilt = 4.5 * Math.sin(tiltPhase);
+      targetSquash = (1 - Math.cos(bobPhase)) * 0.5;
     } else if (waiting) {
       const waitLift = Math.max(1.2, size * 0.04);
-      const bobPhase = ((now % 3000) / 3000) * Math.PI * 2;
-      const tiltPhase = ((now % 3800) / 3800) * Math.PI * 2;
-      targetBob = -waitLift * 0.375 + Math.cos(bobPhase) * (waitLift * 0.625);
-      targetTilt = 3 * Math.sin(tiltPhase);
-      targetSquash = 0.15 + 0.5 * Math.cos(bobPhase);
+      const bobPhase = ((nextMs % 3000) / 3000) * Math.PI * 2;
+      const tiltPhase = ((nextMs % 3800) / 3800) * Math.PI * 2;
+      targetBob = -waitLift * (1 - Math.cos(bobPhase)) * 0.5;
+      targetTilt = 2.8 * Math.sin(tiltPhase);
+      targetSquash = (1 - Math.cos(bobPhase)) * 0.35;
     } else {
       const idleLift = Math.max(0.8, size * 0.025);
       const idlePeriod = PLUSH_IDLE_MS * 2;
-      const bobPhase = ((now % idlePeriod) / idlePeriod) * Math.PI * 2;
-      targetBob = (0.4 - idleLift) / 2 + Math.cos(bobPhase) * ((0.4 + idleLift) / 2);
+      const bobPhase = ((nextMs % idlePeriod) / idlePeriod) * Math.PI * 2;
+      targetBob = -idleLift * (1 - Math.cos(bobPhase)) * 0.5;
       targetTilt = 0;
-      targetSquash = 0.075 + 0.275 * Math.cos(bobPhase);
+      targetSquash = (1 - Math.cos(bobPhase)) * 0.2;
     }
-    bobY.set(bobY.get() + (targetBob - bobY.get()) * blend);
-    tilt.set(tilt.get() + (targetTilt - tilt.get()) * blend);
-    squash.set(squash.get() + (targetSquash - squash.get()) * blend);
+    bobY.set(targetBob * s);
+    tilt.set(targetTilt * s);
+    squash.set(targetSquash * s);
   }, false);
   useEffect(() => {
-    const easing = Easing.inOut(Easing.sin);
-    motionClock.setActive(active && appActive);
-    if (!keepMotion) {
-      bobY.set(withTiming(0, { duration: 240, easing }));
-      tilt.set(withTiming(0, { duration: 240, easing }));
-      squash.set(withTiming(0, { duration: 240, easing }));
+    const running = active && appActive;
+    if (running && !wasActive.current) {
+      phaseMs.set(0);
+      strength.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
+    } else if (!running && !keepMotion) {
+      strength.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      bobY.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      tilt.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
+      squash.set(withTiming(0, { duration: 240, easing: Easing.inOut(Easing.sin) }));
     }
+    wasActive.current = running;
+    motionClock.setActive(running);
     return () => motionClock.setActive(false);
-  }, [active, keepMotion, appActive, motionClock, bobY, tilt, squash]);
+  }, [active, keepMotion, appActive, motionClock, phaseMs, strength, bobY, tilt, squash]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateY: bobY.get() },

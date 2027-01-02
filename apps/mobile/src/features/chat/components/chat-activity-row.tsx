@@ -100,7 +100,7 @@ export function ChatActivityRow({
   };
   return (
     <Animated.View
-      entering={activityEntering}
+      entering={isAndroid ? undefined : activityEntering}
       exiting={isAndroid ? undefined : activityExiting}
       onTouchStart={() => setTouchedPress?.(press)}
     >

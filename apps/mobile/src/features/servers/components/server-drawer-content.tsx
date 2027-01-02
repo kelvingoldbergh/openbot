@@ -1,5 +1,6 @@
 import type { MobileTranslate } from "@openbot/i18n/mobile";
 import { BlurTargetView } from "expo-blur";
+import { ANDROID_BLUR } from "@/shared/components/glass-capsule";
 import type { Href } from "expo-router";
 import { Typography } from "heroui-native";
 import {
@@ -7,6 +8,7 @@ import {
   memo,
   type PropsWithChildren,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
@@ -89,6 +91,21 @@ import { ServerAvatar } from "./server-avatar";
 import { ServerDrawerIconButton } from "./server-drawer-icon-button";
 import { SERVER_ROW_HEIGHT, SortableServerList } from "./sortable-server-list";
 import { useDrawerMemberCount, useDrawerServerValues } from "./use-drawer-server-values";
+
+function DrawerScrollHost({
+  targetRef,
+  children,
+}: {
+  targetRef: RefObject<ViewInstance | null>;
+  children: ReactNode;
+}) {
+  if (isAndroid && !ANDROID_BLUR) return <View style={{ flex: 1 }}>{children}</View>;
+  return (
+    <BlurTargetView ref={targetRef} style={{ flex: 1 }}>
+      {children}
+    </BlurTargetView>
+  );
+}
 
 const SERVER_LIST_MOTION = { duration: 240, easing: EASE_OUT };
 const SERVER_AVATAR_SIZE = 40;
@@ -566,7 +583,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
         </View>
       </View>
 
-      <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
+      <DrawerScrollHost targetRef={blurTarget}>
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
@@ -699,7 +716,7 @@ export const ServerDrawerContent = memo(function ServerDrawerContent({
             />
           ) : null}
         </ScrollView>
-      </BlurTargetView>
+      </DrawerScrollHost>
       <DrawerEdgeBlur edge="top" left={-sideInset} target={blurTarget} barHeight={headerHeight} />
       <DrawerEdgeBlur edge="bottom" left={-sideInset} target={blurTarget} barHeight={footerHeight} />
       <View

@@ -46,6 +46,6 @@ export function useHeldActivitySpace(active: boolean, holdUntilChanged: string |
     },
     [active],
   );
-  const minHeight = !active && held?.until === holdUntilChanged ? held.height : 0;
+  const minHeight = !isAndroid && !active && held?.until === holdUntilChanged ? held.height : 0;
   return { minHeight, onLayout };
 }
