@@ -148,6 +148,7 @@ const PlushAvatar = memo(function PlushAvatar({
   const wantsMotion = facesLoop && !paused && !disconnected && (avatarMoodIsBusy(mood) || animateIdle);
   const focused = useScreenFocusedWhile(wantsMotion);
   const animate = wantsMotion && focused;
+  // Android uses cached PlushPicture to avoid SkiaTextureView surface churn.
   const usesLiveCanvas = !isAndroid;
   const [liveState, setLiveState] = useState(usesLiveCanvas && animate);
   if (usesLiveCanvas && animate && !liveState) setLiveState(true);
