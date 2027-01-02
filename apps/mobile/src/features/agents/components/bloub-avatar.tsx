@@ -175,7 +175,9 @@ const PlushAvatar = memo(function PlushAvatar({
   const pixels = plushPixels(drawn, PixelRatio.get());
   useEffect(() => {
     if (!isAndroid || disconnected || mood !== "idle") return;
+    let cancelled = false;
     const timer = setTimeout(() => {
+      if (cancelled) return;
       void loadPlushPicture({
         seed: shown.seed,
         hue: shown.hue,
@@ -187,7 +189,10 @@ const PlushAvatar = memo(function PlushAvatar({
         saturation: 1,
       });
     }, 350);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [disconnected, mood, pixels, shown.color, shown.hue, shown.seed, size, thinkingDots]);
   const picture = (
     <PlushPicture
