@@ -16,7 +16,7 @@ import {
 import { supportLog } from "./support-log";
 
 const GATHER_LIMIT_MS = 1_500;
-const INITIAL_PROBE_DELAY_MS = 2_500;
+const INITIAL_PROBE_DELAY_MS = 8_000;
 const RESUME_PROBE_DELAY_MS = 1_500;
 const NETWORK_CHANGE_PROBE_DELAY_MS = 500;
 const RESUME_PROBE_MIN_GAP_MS = 2_000;
@@ -191,7 +191,7 @@ export function installPhoneNetwork(): void {
   if (installed) return;
   installed = true;
   onLiveVoiceWebRtcLoaded(() => {
-    if (!initialProbeStarted) void refresh(true);
+    if (!initialProbeStarted && startupContentShown()) scheduleProbe(INITIAL_PROBE_DELAY_MS);
   });
   Network.addNetworkStateListener(() => {
     if (startupContentShown()) scheduleProbe(NETWORK_CHANGE_PROBE_DELAY_MS);

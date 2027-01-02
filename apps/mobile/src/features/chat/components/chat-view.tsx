@@ -1673,7 +1673,7 @@ export function ChatView({
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          height: insets.bottom,
+                          height: composerBottomGap(insets.bottom),
                           backgroundColor: chatBackground,
                         }}
                       />

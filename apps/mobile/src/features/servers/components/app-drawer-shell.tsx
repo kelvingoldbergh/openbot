@@ -139,7 +139,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
   if (drawerActive && !drawerMountedOnce) setDrawerMountedOnce(true);
   useEffect(() => {
     if (drawerMountedOnce || !isAndroid) return;
-    const timer = setTimeout(() => setDrawerMountedOnce(true), 600);
+    const timer = setTimeout(() => setDrawerMountedOnce(true), 2_500);
     return () => clearTimeout(timer);
   }, [drawerMountedOnce]);
   const lastSelectedPage = useRef<string | null>(selectedPage);
@@ -494,6 +494,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
     };
   });
   const surfaceEdgeStyle = useAnimatedStyle(() => {
+    if (isAndroid) return { borderRadius: 0 };
     const progress = drawerProgress.get();
     const rounding = cornersHiddenByScreen
       ? Number(progress > 0)
@@ -696,6 +697,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
         <GestureDetector gesture={closingGesture}>
           <View className="flex-1 bg-sidebar">
             <Animated.View
+              renderToHardwareTextureAndroid={isAndroid && drawerPhase === "moving"}
               style={[
                 {
                   bottom: 0,
@@ -746,7 +748,7 @@ export function AppDrawerShell({ children }: PropsWithChildren) {
                     borderCurve: "continuous",
                     ...(isAndroid ? null : { boxShadow: `${-12 * END_X}px 0 32px rgba(0, 0, 0, 0.28)` }),
                   },
-                  surfaceEdgeStyle,
+                  isAndroid ? null : surfaceEdgeStyle,
                   surfaceStyle,
                 ]}
               >

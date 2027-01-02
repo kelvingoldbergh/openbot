@@ -258,7 +258,6 @@ export default function RootLayout() {
       const firstScreen = [
         loadAppearance(),
         loadMotionPreferences(),
-        startLowPowerMode(),
         loadTextSize(),
         loadMessageColor(),
         loadChatBackground(),
@@ -272,15 +271,20 @@ export default function RootLayout() {
       const appLanguage = loadAppLanguage().catch(() => undefined);
       void appLanguage.then(() => offerLayoutRestart(splashColor.current, () => undefined));
       await Promise.allSettled([...firstScreen, appLanguage, loadOnboardingProgress(), loadComputerSetup()]);
-      void loadHapticsPreference().catch(() => undefined);
-      void loadLargeFilePreference().catch(() => undefined);
-      void loadPhotoQualityPreference().catch(() => undefined);
-      void loadCameraPreferences().catch(() => undefined);
-      void loadChatSwipePreference().catch(() => undefined);
-      void loadChatPullPreference().catch(() => undefined);
-      void loadLiveActivitiesPreference().catch(() => undefined);
-      void loadPushNotificationPreference().catch(() => undefined);
-      loadVoice();
+      const loadDeferred = () => {
+        void startLowPowerMode().catch(() => undefined);
+        void loadHapticsPreference().catch(() => undefined);
+        void loadLargeFilePreference().catch(() => undefined);
+        void loadPhotoQualityPreference().catch(() => undefined);
+        void loadCameraPreferences().catch(() => undefined);
+        void loadChatSwipePreference().catch(() => undefined);
+        void loadChatPullPreference().catch(() => undefined);
+        void loadLiveActivitiesPreference().catch(() => undefined);
+        void loadPushNotificationPreference().catch(() => undefined);
+        loadVoice();
+      };
+      if (isAndroid) setTimeout(loadDeferred, 1_500);
+      else loadDeferred();
     };
     if (assistant?.panelVisible?.()) void loadSettings();
     else void untilForeground().then(loadSettings);

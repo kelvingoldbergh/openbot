@@ -361,9 +361,11 @@ export async function readMobileSession(): Promise<MobileSession | null> {
 }
 
 async function readStoredSessionAndRevokeInvalid(requireRevocation: boolean): Promise<MobileSession | null> {
-  const stored = await LockedKeychain.getItemAsync(MOBILE_SESSION_KEY);
+  const [stored, storedRevocations] = await Promise.all([
+    LockedKeychain.getItemAsync(MOBILE_SESSION_KEY),
+    LockedKeychain.getItemAsync(MOBILE_REVOCATIONS_KEY),
+  ]);
   if (!stored) return null;
-  const storedRevocations = await LockedKeychain.getItemAsync(MOBILE_REVOCATIONS_KEY);
   let credential: MobileCredential | null = null;
   try {
     const value = JSON.parse(stored);
